@@ -10,10 +10,6 @@
     "type": "git",
     "url": "git+https://github.com/abdullah-2005-3/djs-builder.git"
   },
-  "homepage": "https://github.com/abdullah-2005-3/djs-builder#readme",
-  "bugs": {
-    "url": "https://github.com/abdullah-2005-3/djs-builder/issues"
-  },
   "keywords": [
     "discord.js",
     "discord-bot",
