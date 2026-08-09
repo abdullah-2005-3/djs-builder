@@ -1,0 +1,525 @@
+const {
+  ChannelSelectMenuBuilder,
+  StringSelectMenuBuilder,
+  RoleSelectMenuBuilder,
+  UserSelectMenuBuilder,
+  ActionRowBuilder,
+  SelectMenuDefaultValueTypes,
+  ButtonBuilder,
+} = require("discord.js");
+
+const {
+  ModalBuilder,
+  TextInputBuilder,
+  LabelBuilder,
+  FileUploadBuilder,
+} = require("discord.js");
+
+const {
+  TextDisplayBuilder,
+  ContainerBuilder,
+  SectionBuilder,
+  FileBuilder,
+  SeparatorBuilder,
+  MediaGalleryBuilder,
+  ThumbnailBuilder,
+  MediaGalleryItemBuilder,
+} = require("discord.js");
+
+//////////////////////////////////* Bar 🔄
+
+function CreateBar(progress, max, options = {}) {
+  const {
+    length = 20,
+    fill = "█",
+    empty = "░",
+    showPercent = true,
+    left = "[",
+    right = "]",
+    partialChar = "",
+  } = options;
+
+  max = Math.max(max, 1);
+  progress = Math.min(Math.max(progress, 0), max);
+
+  const ratio = progress / max;
+  const exactFilled = ratio * length;
+  const filledLength = Math.floor(exactFilled);
+  const partial = exactFilled % 1;
+
+  let bar = left;
+
+  bar += fill.repeat(filledLength);
+
+  if (partial > 0 && filledLength < length) {
+    bar += partialChar || (partial < 0.25 ? empty : partial < 0.75 ? "▒" : "▓");
+  }
+
+  const remaining = length - filledLength - (partial > 0 ? 1 : 0);
+  bar += empty.repeat(Math.max(remaining, 0));
+
+  bar += right;
+
+  const percent = (ratio * 100).toFixed(2).replace(/\.?0+$/, "") + "%";
+  return showPercent ? `${bar} ${percent}` : bar;
+}
+
+//////////////////////////////////* Wait 🕒
+
+async function Wait({
+  context,
+  userId = null,
+  type = "both",
+  time = 60000,
+  message_Wait = null,
+}) {
+  const channel = context.channel;
+  if (!channel) throw new Error("context must contain a valid channel.");
+
+  if (type === "message") {
+    try {
+      const collected = await channel.awaitMessages({
+        filter: (m) => !userId || m.author.id === userId,
+        time,
+        max: 1,
+      });
+      return collected.first() || null;
+    } catch {
+      return null;
+    }
+  }
+
+  if (type === "interaction" || type === "both") {
+    return new Promise((resolve) => {
+      const collectors = [];
+
+      if (type === "both") {
+        const msgCollector = channel.createMessageCollector({
+          filter: (m) => !userId || m.author.id === userId,
+          max: 1,
+          time,
+        });
+
+        msgCollector.on("collect", (msg) => {
+          cleanup();
+          resolve(msg);
+        });
+
+        collectors.push(msgCollector);
+      }
+
+      if (message_Wait) {
+        const btnCollector = message_Wait.createMessageComponentCollector({
+          filter: (i) => !userId || i.user.id === userId,
+          max: 1,
+          time,
+        });
+
+        btnCollector.on("collect", (i) => {
+          cleanup();
+          resolve(i);
+        });
+
+        collectors.push(btnCollector);
+      }
+
+      const modalListener = (i) => {
+        if (!i.isModalSubmit()) return;
+        if (userId && i.user.id !== userId) return;
+        cleanup();
+        resolve(i);
+      };
+
+      context.client.on("interactionCreate", modalListener);
+      collectors.push({
+        stop: () =>
+          context.client.removeListener("interactionCreate", modalListener),
+      });
+
+      const timer = setTimeout(() => {
+        cleanup();
+        resolve(null);
+      }, time);
+
+      function cleanup() {
+        collectors.forEach((c) => c.stop?.());
+        clearTimeout(timer);
+      }
+    });
+  }
+
+  return null;
+}
+
+//////////////////////////////////* Row creat 🔩
+
+function CreateRow(components, rowOnly = false) {
+  if (!Array.isArray(components)) {
+    throw new Error("Components should be an array.");
+  }
+
+  let actionRows = [];
+
+  components.forEach((component) => {
+    if (!component.type) {
+      const buttons = component.map((config) => {
+        const buttonConfig = typeof config === "object" ? config : {};
+
+        const but = new ButtonBuilder().setStyle(buttonConfig.style || 2);
+
+        if (buttonConfig.style !== 5) {
+          if (!buttonConfig.id)
+            throw new Error("Button id is required for non-link buttons.");
+          but.setCustomId(buttonConfig.id);
+        }
+
+        if (buttonConfig.emoji) but.setEmoji(buttonConfig.emoji);
+        if (buttonConfig.label) but.setLabel(buttonConfig.label);
+        if (buttonConfig.hasOwnProperty("disabled"))
+          but.setDisabled(buttonConfig.disabled);
+        if (buttonConfig.style === 5 && buttonConfig.url) {
+          but.setURL(buttonConfig.url);
+        }
+
+        return but;
+      });
+
+      actionRows.push(new ActionRowBuilder().addComponents(buttons));
+    } else if (component.type) {
+      const { type, options } = component;
+      const {
+        placeholder = "Choose an option",
+        description = false,
+        data = [],
+        label = false,
+        emoji = false,
+        value = false,
+        id = "selectMenu",
+        max = false,
+        min = false,
+        channelTypes = false,
+        defaultValues = false,
+      } = options;
+
+      let selectMenu;
+      if (type === "string") selectMenu = new StringSelectMenuBuilder();
+      else if (type === "user") selectMenu = new UserSelectMenuBuilder();
+      else if (type === "role") selectMenu = new RoleSelectMenuBuilder();
+      else if (type === "channel") selectMenu = new ChannelSelectMenuBuilder();
+
+      selectMenu.setCustomId(id);
+      selectMenu.setPlaceholder(placeholder);
+      selectMenu.setRequired(options.required || false);
+
+      if (min) {
+        selectMenu.setMinValues(Math.min(min, data.length));
+      }
+      if (max) {
+        selectMenu.setMaxValues(max);
+      } else if (min) {
+        selectMenu.setMaxValues(data.length);
+      }
+
+      if (type === "string" && Array.isArray(data)) {
+        const selectOptions = data.map((item, index) => ({
+          label: item[label] || `Option ${index + 1}`,
+          description: item[description]?.slice(0, 100) || undefined,
+          emoji: item[emoji] || undefined,
+          value: item[value] || `${index}`,
+          default: item.default || false,
+        }));
+        selectMenu.addOptions(selectOptions);
+      }
+
+      if (type === "channel" && Array.isArray(channelTypes)) {
+        selectMenu.setChannelTypes(channelTypes);
+      }
+
+      if (defaultValues && Array.isArray(defaultValues)) {
+        let ty,
+          all = [];
+        if (type === "user") ty = selectMenu.setDefaultUsers(...defaultValues);
+        else if (type === "role")
+          ty = selectMenu.setDefaultRoles(...defaultValues);
+        else if (type === "channel")
+          ty = selectMenu.setDefaultChannels(...defaultValues);
+        for (const val of defaultValues) {
+          all.push({ type: ty, id: val });
+        }
+      }
+
+      if (options.hasOwnProperty("disabled")) {
+        selectMenu.setDisabled(options.disabled);
+      }
+
+      if (rowOnly) {
+        actionRows = selectMenu;
+      } else {
+        actionRows.push(new ActionRowBuilder().addComponents(selectMenu));
+      }
+    } else {
+      throw new Error("Invalid component format");
+    }
+  });
+
+  return actionRows;
+}
+
+//////////////////////////////////* MODAL creat 🔩
+
+async function CreateModal(options) {
+  const { id, title, components } = options;
+  const modal = new ModalBuilder().setCustomId(id).setTitle(title);
+
+  components.forEach(async (com) => {
+    if (com.type === "textInput") {
+      com.components.forEach((component) => {
+        const {
+          label,
+          description,
+          id,
+          style,
+          placeholder,
+          minLength,
+          maxLength,
+          required,
+          value,
+        } = component;
+        const input = new TextInputBuilder().setCustomId(id).setStyle(style);
+        if (placeholder) input.setPlaceholder(placeholder);
+        if (required !== undefined) input.setRequired(required);
+        if (minLength) input.setMinLength(minLength);
+        if (maxLength) input.setMaxLength(maxLength);
+        if (value) input.setValue(value);
+        const actionRow = new LabelBuilder()
+          .setLabel(label)
+          .setTextInputComponent(input);
+        if (description) actionRow.setDescription(description);
+
+        modal.addLabelComponents(actionRow);
+      });
+    } else if (com.type === "menu") {
+      const { type, options } = com.components;
+
+      const selectMenu = await CreateRow(
+        [
+          {
+            type: type,
+            options: options,
+          },
+        ],
+        true,
+      );
+     
+
+      const menu = new LabelBuilder().setLabel(
+        options.mine_label || "Select an option",
+      );
+      if (type === "string") {
+        menu.setStringSelectMenuComponent(selectMenu);
+      } else if (type === "user") {
+        menu.setUserSelectMenuComponent(selectMenu);
+      } else if (type === "role") {
+        menu.setRoleSelectMenuComponent(selectMenu);
+      } else if (type === "channel") {
+        menu.setChannelSelectMenuComponent(selectMenu);
+      }
+      if (options.mine_description)
+        menu.setDescription(options.mine_description);
+
+      
+
+
+      modal.addLabelComponents(menu);
+    } else if (com.type === "file") {
+      const { id, label, description, required } = com.components;
+
+      const fileUpload = new LabelBuilder().setLabel(label);
+      if (description) fileUpload.setDescription(description);
+
+      fileUpload.setFileUploadComponent(
+        new FileUploadBuilder().setCustomId(id).setRequired(required === undefined ? false : required)
+      );
+
+      modal.addLabelComponents(fileUpload);
+    } else if (com.type === "text") {
+      const { content } = com.components;
+      const text = new TextDisplayBuilder().setContent(content);
+
+      modal.addTextDisplayComponents(text);
+    }
+  });
+  return modal;
+}
+
+//////////////////////////////////* components creat 🔩
+
+async function CreateComponents(container, components) {
+  let result;
+  if (container === true) {
+    result = new ContainerBuilder();
+  } else {
+    result = [];
+  }
+
+  components.forEach(async (item) => {
+    if (item.type === "text") {
+      const text = new TextDisplayBuilder().setContent(item.content);
+
+      if (container !== true) {
+        result.push(text);
+      } else {
+        result.addTextDisplayComponents(text);
+      }
+    } else if (item.type === "separator") {
+      const separator = new SeparatorBuilder().setDivider(
+        item.divider || false,
+      );
+      if (item.spacing) separator.setSpacing(item.spacing);
+
+      if (container === true) {
+        result.addSeparatorComponents(separator);
+      } else {
+        result.push(separator);
+      }
+    } else if (item.type === "media") {
+      let items = [];
+      item.links.forEach((link) => {
+        if (typeof link === "string") {
+          items.push(new MediaGalleryItemBuilder().setURL(link));
+        } else {
+          const mediaItem = new MediaGalleryItemBuilder().setURL(link.url);
+          if (link.description) mediaItem.setDescription(link.description);
+          if (link.spoiler) mediaItem.setSpoiler(true);
+          items.push(mediaItem);
+        }
+      });
+      const media = new MediaGalleryBuilder().addItems(items);
+      if (container === true) {
+        result.addMediaGalleryComponents(media);
+      } else {
+        result.push(media);
+      }
+    } else if (item.type === "file") {
+      const file = new FileBuilder().setURL(item.url);
+      if (item.spoiler) file.setSpoiler(true);
+      if (container === true) {
+        result.addFileComponents(file);
+      } else {
+        result.push(file);
+      }
+    } else if (item.type === "button") {
+      const but = await CreateRow(item.components);
+      if (container === true) {
+        result.addActionRowComponents(but);
+      } else {
+        result.push(but);
+      }
+    } else if (item.type === "menu") {
+      const menu_type = item.components.type;
+      const options = item.components.options;
+
+      const menu = await CreateRow([
+        {
+          type: menu_type,
+          options: options,
+        },
+      ]);
+      if (container === true) {
+        result.addActionRowComponents(menu);
+      } else {
+        result.push(menu);
+      }
+    } else if (item.type === "section") {
+      const section = new SectionBuilder();
+
+      if (item.content) {
+        section.addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(item.content),
+        );
+      }
+
+      if (item.accessory) {
+        if (item.accessory.type === "button") {
+          const btn = new ButtonBuilder().setStyle(item.accessory.style || 2);
+          if (item.accessory.label) btn.setLabel(item.accessory.label);
+          if (item.accessory.emoji) btn.setEmoji(item.accessory.emoji);
+          if (item.accessory.style !== 5) {
+            btn.setCustomId(item.accessory.id);
+          } else if (item.accessory.url) {
+            btn.setURL(item.accessory.url);
+          }
+
+          section.setButtonAccessory(btn);
+        } else if (item.accessory.type === "thumbnail") {
+          const thumb = new ThumbnailBuilder().setURL(item.accessory.url);
+          if (item.accessory.description)
+            thumb.setDescription(item.accessory.description);
+          section.setThumbnailAccessory(thumb);
+        }
+      }
+
+      if (container === true) {
+        result.addSectionComponents(section);
+      } else {
+        result.push(section);
+      }
+    } else if (item.type === "color") {
+      if (container === true) {
+        let colorValue = item.color;
+        if (typeof colorValue === "string") {
+          colorValue = parseInt(colorValue.replace("#", ""), 16);
+        }
+        result.setAccentColor(colorValue);
+      }
+    }
+  });
+
+  if (container === true) {
+    return [result];
+  } else {
+    return [...result];
+  }
+}
+
+//////////////////////////////////* Get User 👀
+
+async function GetUser(message) {
+  const args = message.content.split(/\s+/).slice(1);
+  let user = message.mentions.members.first();
+  let new_args = args;
+
+  if (!user && args[0]) {
+    const userId = args[0];
+    user = await message.guild.members.fetch(userId).catch(() => null);
+    new_args = args.slice(1);
+  }
+
+  if (!user && message.reference) {
+    const repliedMessage = await message.channel.messages
+      .fetch(message.reference.messageId)
+      .catch(() => null);
+
+    if (repliedMessage) {
+      user = await message.guild.members
+        .fetch(repliedMessage.author.id)
+        .catch(() => null);
+    }
+  }
+
+  if (!user) return null;
+
+  return {
+    user,
+    args: new_args,
+  };
+}
+
+module.exports = {
+  Wait,
+  CreateBar,
+  CreateRow,
+  GetUser,
+  CreateModal,
+  CreateComponents,
+};

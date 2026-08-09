@@ -1,0 +1,35 @@
+{
+  "name": "djs-builder",
+  "version": "0.7.23",
+  "note": "🎉 Package Update v0.7.23! \n\n- 🎨 component v2 set color !\n\n- 🌐 Dashboard System!\n  • Discord OAuth2 Login\n  • Server, Level, Giveaway & Blacklist Management\n  • Logs Management Page\n\n- <:npm:1107014411375353968> Learn more on [NPM](https://www.npmjs.com/package/djs-builder)\n- <:Discord:906936109114753024> DISCORD SERVER : [LINK](https://discord.gg/myRzt9XCh2)",
+  "description": "🎉 Full-featured Discord.js utilities: CreateComponents, CreateModal, Dashboard, Logging & more! 🥏",
+  "main": "handler/starter.js",
+  "types": "index.d.ts",
+  "author": "Abdullah",
+  "keywords": [
+    "discord.js",
+    "discord-bot",
+    "dashboard",
+    "utility",
+    "handler",
+    "djs-builder"
+  ],
+  "dependencies": {
+    "axios": "^1.14.0",
+    "chalk": "^4.1.2",
+    "cli-table3": "^0.6.5",
+    "discord-inviter": "^0.9.3",
+    "ejs": "^3.1.9",
+    "lodash": "^4.17.23"
+  },
+  "peerDependencies": {
+    "discord.js": "^14.0.0"
+  },
+  "optionalDependencies": {
+    "express": "^4.19.2",
+    "express-session": "^1.18.0",
+    "mongoose": "^8.18.0",
+    "passport": "^0.7.0",
+    "passport-discord": "^0.1.4"
+  }
+}

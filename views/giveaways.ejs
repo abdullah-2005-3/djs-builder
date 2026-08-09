@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>الهدايا - <%= guild.name %></title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Color+Emoji&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+  <style>
+    :root {
+      --bg-primary: #030305;
+      --bg-secondary: #0a0a0f;
+      --bg-card: #12121a;
+      --bg-card-hover: #1a1a25;
+      --accent: #5865F2;
+      --accent-light: #7289DA;
+      --accent-glow: rgba(88, 101, 242, 0.3);
+      --purple: #9b59b6;
+      --pink: #e91e63;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --text-primary: #ffffff;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --border: rgba(255,255,255,0.06);
+      --radius: 16px;
+      --radius-sm: 10px;
+    }
+    
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Inter', 'Noto Color Emoji', sans-serif; background: var(--bg-primary); color: var(--text-primary); min-height: 100vh; overflow-x: hidden; }
+    a { color: inherit; text-decoration: none; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 6px; }
+    
+    .bg-effects { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+    .bg-gradient-1 { position: absolute; top: -20%; right: -15%; width: 50%; height: 50%; background: radial-gradient(circle, rgba(88,101,242,0.12) 0%, transparent 60%); filter: blur(80px); }
+    .bg-gradient-2 { position: absolute; bottom: -20%; left: -15%; width: 40%; height: 40%; background: radial-gradient(circle, rgba(245,158,11,0.08) 0%, transparent 60%); filter: blur(80px); }
+    .bg-grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px); background-size: 50px 50px; }
+    
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px; border-radius: var(--radius-sm); font-weight: 600; font-size: 13px; cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); border: none; }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-light)); color: white; }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 20px var(--accent-glow); }
+    .btn-success { background: linear-gradient(135deg, var(--success), #059669); color: white; }
+    .btn-success:hover { box-shadow: 0 8px 20px rgba(16,185,129,0.3); }
+    .btn-warning { background: linear-gradient(135deg, var(--warning), #d97706); color: #000; }
+    .btn-warning:hover { box-shadow: 0 8px 20px rgba(245,158,11,0.3); }
+    .btn-danger { background: linear-gradient(135deg, var(--danger), #dc2626); color: white; }
+    .btn-danger:hover { box-shadow: 0 8px 20px rgba(239,68,68,0.3); }
+    .btn-secondary { background: rgba(255,255,255,0.03); color: var(--text-primary); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: rgba(255,255,255,0.06); border-color: var(--accent); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    
+    .sidebar { width: 280px; height: 100vh; position: fixed; right: 0; top: 0; background: rgba(10,10,15,0.95); backdrop-filter: blur(20px); border-left: 1px solid var(--border); display: flex; flex-direction: column; z-index: 100; }
+    .sidebar-header { padding: 24px; border-bottom: 1px solid var(--border); background: rgba(0,0,0,0.2); }
+    .guild-card { display: flex; align-items: center; gap: 14px; }
+    .guild-icon-wrapper { position: relative; }
+    .guild-icon { width: 52px; height: 52px; border-radius: var(--radius-sm); border: 2px solid transparent; background: linear-gradient(var(--bg-card), var(--bg-card)) padding-box, linear-gradient(135deg, var(--accent), var(--purple)) border-box; }
+    .guild-icon-placeholder { width: 52px; height: 52px; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; color: var(--accent); border: 2px solid transparent; background: linear-gradient(var(--bg-card), var(--bg-card)) padding-box, linear-gradient(135deg, var(--accent), var(--purple)) border-box; }
+    .guild-status { position: absolute; bottom: -2px; left: -2px; width: 16px; height: 16px; background: var(--success); border-radius: 50%; border: 3px solid var(--bg-secondary); }
+    .guild-info { flex: 1; min-width: 0; }
+    .guild-name { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+    .guild-meta { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; }
+    
+    .sidebar-nav { flex: 1; padding: 16px; overflow-y: auto; }
+    .nav-section { margin-bottom: 24px; }
+    .nav-section-title { font-size: 10px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; padding: 8px 14px; }
+    .nav-link { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--radius-sm); color: var(--text-secondary); font-size: 14px; font-weight: 500; margin-bottom: 4px; transition: all 0.3s; position: relative; overflow: hidden; }
+    .nav-link::before { content: ''; position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 3px; height: 0; background: var(--accent); border-radius: 3px; transition: height 0.3s; }
+    .nav-link:hover { background: rgba(255,255,255,0.03); color: var(--text-primary); }
+    .nav-link.active { background: rgba(88,101,242,0.15); color: var(--accent); }
+    .nav-link.active::before { height: 60%; }
+    .nav-link i { font-size: 20px; }
+    
+    .sidebar-footer { padding: 16px; border-top: 1px solid var(--border); background: rgba(0,0,0,0.2); }
+    .back-btn { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-secondary); font-size: 13px; font-weight: 500; transition: all 0.3s; }
+    .back-btn:hover { background: rgba(255,255,255,0.05); color: var(--text-primary); border-color: var(--accent); }
+    
+    .main { margin-right: 280px; padding: 40px; min-height: 100vh; position: relative; z-index: 1; }
+    .page-header { margin-bottom: 32px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+    .page-header h1 { font-size: 36px; font-weight: 800; background: linear-gradient(135deg, #fff, var(--text-secondary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; display: flex; align-items: center; }
+    .page-header h1 i { margin-left: 12px; -webkit-text-fill-color: var(--warning); }
+    .page-header p { color: var(--text-secondary); margin-top: 8px; }
+    
+    .tabs { display: flex; gap: 10px; margin-bottom: 28px; flex-wrap: wrap; }
+    .tab { padding: 12px 22px; background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: 50px; font-size: 14px; font-weight: 500; color: var(--text-secondary); cursor: pointer; transition: all 0.3s; display: flex; align-items: center; gap: 8px; }
+    .tab:hover { background: rgba(255,255,255,0.05); color: var(--text-primary); }
+    .tab.active { background: linear-gradient(135deg, var(--accent), var(--accent-light)); border-color: var(--accent); color: white; box-shadow: 0 4px 15px var(--accent-glow); }
+    .tab-count { background: rgba(255,255,255,0.2); padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+    .tab.active .tab-count { background: rgba(255,255,255,0.3); }
+    
+    .giveaways-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 24px; }
+    
+    .giveaway-card {
+      background: linear-gradient(145deg, var(--bg-card), rgba(18,18,26,0.6));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .giveaway-card:hover { transform: translateY(-6px); border-color: rgba(88,101,242,0.3); box-shadow: 0 20px 50px rgba(0,0,0,0.3); }
+    
+    .giveaway-status { padding: 10px 20px; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .giveaway-status.active { background: rgba(16,185,129,0.15); color: var(--success); }
+    .giveaway-status.paused { background: rgba(245,158,11,0.15); color: var(--warning); }
+    .giveaway-status.ended { background: rgba(239,68,68,0.15); color: var(--danger); }
+    .giveaway-status i { font-size: 16px; }
+    
+    .giveaway-body { padding: 24px; }
+    .giveaway-prize { font-size: 20px; font-weight: 700; margin-bottom: 18px; display: flex; align-items: center; gap: 12px; }
+    .giveaway-prize i { color: var(--warning); font-size: 24px; }
+    
+    .giveaway-info { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+    .giveaway-info-item { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-secondary); }
+    .giveaway-info-item i { color: var(--text-muted); width: 20px; font-size: 16px; }
+    .giveaway-info-item span { color: var(--text-primary); font-weight: 500; }
+    
+    .giveaway-footer { padding: 18px 24px; background: rgba(0,0,0,0.2); border-top: 1px solid var(--border); display: flex; gap: 10px; flex-wrap: wrap; }
+    
+    .empty-state { text-align: center; padding: 80px 20px; background: linear-gradient(145deg, var(--bg-card), rgba(18,18,26,0.6)); border: 1px solid var(--border); border-radius: var(--radius); }
+    .empty-state i { font-size: 64px; color: var(--warning); margin-bottom: 24px; opacity: 0.3; }
+    .empty-state h3 { font-size: 22px; margin-bottom: 12px; }
+    .empty-state p { color: var(--text-secondary); }
+    
+    .toast { position: fixed; bottom: 24px; left: 24px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 16px 24px; display: flex; align-items: center; gap: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.4); transform: translateY(120px); opacity: 0; transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); z-index: 3000; }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast.success { border-color: var(--success); }
+    .toast.success i { color: var(--success); }
+    .toast.error { border-color: var(--danger); }
+    .toast.error i { color: var(--danger); }
+    
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-in { animation: fadeIn 0.5s ease forwards; }
+    
+    @media (max-width: 992px) {
+      .sidebar { transform: translateX(100%); transition: transform 0.3s; }
+      .sidebar.open { transform: translateX(0); }
+      .main { margin-right: 0; padding: 20px; padding-top: 70px; }
+      .mobile-menu-btn { position: fixed; top: 16px; right: 16px; z-index: 101; width: 44px; height: 44px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; color: var(--text-primary); font-size: 22px; cursor: pointer; }
+      .giveaways-grid { grid-template-columns: 1fr; }
+      .page-header h1 { font-size: 24px; }
+      .page-subtitle { font-size: 13px; }
+      .header-actions { flex-wrap: wrap; gap: 8px; }
+      .status-tabs { flex-wrap: wrap; gap: 6px; }
+      .status-tab { padding: 8px 14px; font-size: 12px; }
+      .giveaway-card { padding: 18px; }
+      .giveaway-prize { font-size: 15px; }
+      .giveaway-meta { flex-wrap: wrap; gap: 10px; }
+      .action-btn { padding: 10px 14px; font-size: 12px; }
+    }
+    @media (max-width: 600px) {
+      .main { padding: 16px; padding-top: 60px; }
+      .page-header h1 { font-size: 20px; }
+      .header-actions { flex-direction: column; width: 100%; }
+      .btn { width: 100%; justify-content: center; }
+      .status-tabs { width: 100%; }
+      .status-tab { flex: 1; justify-content: center; }
+      .giveaway-actions { flex-direction: column; }
+      .action-btn { width: 100%; justify-content: center; }
+      .modal-content { width: 95%; margin: 12px; padding: 20px; }
+      .modal-header h3 { font-size: 18px; }
+      .form-row { flex-direction: column; }
+    }
+    @media (min-width: 993px) { .mobile-menu-btn { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="bg-effects"><div class="bg-gradient-1"></div><div class="bg-gradient-2"></div><div class="bg-grid"></div></div>
+  
+  <button class="mobile-menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('open')"><i class="ri-menu-line"></i></button>
+  
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="guild-card">
+        <div class="guild-icon-wrapper">
+          <% if (guild.icon) { %><img src="https://cdn.discordapp.com/icons/<%= guild.id %>/<%= guild.icon %>.png?size=128" alt="<%= guild.name %>" class="guild-icon"><% } else { %><div class="guild-icon-placeholder"><%= guild.name.charAt(0).toUpperCase() %></div><% } %>
+          <div class="guild-status"></div>
+        </div>
+        <div class="guild-info">
+          <div class="guild-name"><%= guild.name %></div>
+          <div class="guild-meta"><i class="ri-group-line"></i> <%= (guild.memberCount || 0).toLocaleString() %> عضو</div>
+        </div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section"><div class="nav-section-title">الرئيسية</div><a href="/dashboard/<%= guild.id %>" class="nav-link"><i class="ri-dashboard-3-line"></i><span>نظرة عامة</span></a></div>
+      <div class="nav-section"><div class="nav-section-title">الميزات</div>
+        <a href="/dashboard/<%= guild.id %>/levels" class="nav-link"><i class="ri-bar-chart-grouped-line"></i><span>نظام المستويات</span></a>
+        <a href="/dashboard/<%= guild.id %>/giveaways" class="nav-link active"><i class="ri-gift-2-line"></i><span>الهدايا</span></a>
+        <a href="/dashboard/<%= guild.id %>/logs" class="nav-link"><i class="ri-shield-check-line"></i><span>سجلات المراقبة</span></a>
+      </div>
+    </nav>
+    <div class="sidebar-footer"><a href="/dashboard" class="back-btn"><i class="ri-arrow-right-line"></i><span>العودة للوحة التحكم</span></a></div>
+  </aside>
+  
+  <main class="main">
+    <div class="page-header animate-in">
+      <div><h1><i class="ri-gift-2-line"></i> الهدايا (Giveaways)</h1><p>إدارة الهدايا النشطة والمنتهية</p></div>
+    </div>
+    
+    <div class="tabs animate-in" style="animation-delay: 0.1s">
+      <div class="tab active" onclick="filterGiveaways('all')">الكل <span class="tab-count"><%= giveaways.length %></span></div>
+      <div class="tab" onclick="filterGiveaways('active')">نشطة <span class="tab-count"><%= giveaways.filter(g => !g.ended && !g.paused).length %></span></div>
+      <div class="tab" onclick="filterGiveaways('paused')">متوقفة <span class="tab-count"><%= giveaways.filter(g => g.paused).length %></span></div>
+      <div class="tab" onclick="filterGiveaways('ended')">منتهية <span class="tab-count"><%= giveaways.filter(g => g.ended).length %></span></div>
+    </div>
+    
+    <% if (giveaways.length > 0) { %>
+      <div class="giveaways-grid" id="giveawaysGrid">
+        <% giveaways.forEach((g, index) => { 
+          if (!g) return;
+          const status = g.ended ? 'ended' : g.paused ? 'paused' : 'active';
+          const statusText = g.ended ? 'منتهية' : g.paused ? 'متوقفة مؤقتاً' : 'نشطة';
+          const statusIcon = g.ended ? 'stop-circle' : g.paused ? 'pause-circle' : 'play-circle';
+          const endTimeNum = parseInt(g.endTime) || 0;
+          const endDate = new Date(endTimeNum);
+          const isValidDate = endTimeNum > 0 && !isNaN(endDate.getTime());
+          const msgId = g.messageId || 'N/A';
+          const hosterId = g.hoster || 'غير معروف';
+          const winCount = g.winnerCount || 1;
+          const prizeName = g.prize || 'هدية';
+        %>
+          <div class="giveaway-card animate-in" data-status="<%= status %>" style="animation-delay: <%= (index + 2) * 0.05 %>s">
+            <div class="giveaway-status <%= status %>">
+              <i class="ri-<%= statusIcon %>-fill"></i>
+              <%= statusText %>
+            </div>
+            <div class="giveaway-body">
+              <div class="giveaway-prize"><i class="ri-gift-fill"></i> <%= prizeName %></div>
+              <div class="giveaway-info">
+                <div class="giveaway-info-item"><i class="ri-user-star-line"></i> المنظم: <span dir="ltr"><%= hosterId %></span></div>
+                <div class="giveaway-info-item"><i class="ri-group-line"></i> عدد الفائزين: <span><%= winCount %></span></div>
+                <% if (isValidDate) { %>
+                  <div class="giveaway-info-item"><i class="ri-calendar-line"></i> تاريخ الانتهاء: <span><%= endDate.toLocaleDateString('ar-EG') %></span></div>
+                  <div class="giveaway-info-item"><i class="ri-time-line"></i> الوقت: <span><%= endDate.toLocaleTimeString('ar-EG', {hour: '2-digit', minute: '2-digit'}) %></span></div>
+                <% } else { %>
+                  <div class="giveaway-info-item"><i class="ri-calendar-line"></i> تاريخ الانتهاء: <span>غير محدد</span></div>
+                <% } %>
+                <div class="giveaway-info-item"><i class="ri-hashtag"></i> Message ID: <span dir="ltr" style="font-family: monospace; font-size: 12px;"><%= msgId %></span></div>
+                <% if (g.channelId) { %>
+                  <div class="giveaway-info-item"><i class="ri-chat-3-line"></i> القناة: <span dir="ltr"><%= g.channelId %></span></div>
+                <% } %>
+              </div>
+            </div>
+            <div class="giveaway-footer">
+              <% if (!g.ended) { %>
+                <% if (g.paused) { %>
+                  <button class="btn btn-success" onclick="giveawayAction('resume', '<%= msgId %>')"><i class="ri-play-fill"></i> استئناف</button>
+                <% } else { %>
+                  <button class="btn btn-warning" onclick="giveawayAction('pause', '<%= msgId %>')"><i class="ri-pause-fill"></i> إيقاف</button>
+                <% } %>
+                <button class="btn btn-primary" onclick="giveawayAction('end', '<%= msgId %>')"><i class="ri-stop-fill"></i> إنهاء</button>
+                <button class="btn btn-danger" onclick="giveawayAction('delete', '<%= msgId %>')"><i class="ri-delete-bin-line"></i> حذف</button>
+              <% } else { %>
+                <button class="btn btn-primary" onclick="giveawayAction('reroll', '<%= msgId %>')"><i class="ri-refresh-line"></i> إعادة السحب</button>
+                <button class="btn btn-danger" onclick="giveawayAction('delete', '<%= msgId %>')"><i class="ri-delete-bin-line"></i> حذف</button>
+              <% } %>
+            </div>
+          </div>
+        <% }); %>
+      </div>
+    <% } else { %>
+      <div class="empty-state animate-in"><i class="ri-gift-2-line"></i><h3>لا توجد هدايا</h3><p>لم يتم إنشاء أي هدايا في هذا السيرفر بعد</p></div>
+    <% } %>
+  </main>
+  
+  <div class="toast" id="toast"><i class="ri-checkbox-circle-fill"></i><span id="toastText"></span></div>
+  
+  <script>
+    function filterGiveaways(status) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      event.target.closest('.tab').classList.add('active');
+      document.querySelectorAll('.giveaway-card').forEach(card => {
+        card.style.display = status === 'all' || card.dataset.status === status ? '' : 'none';
+      });
+    }
+    
+    function showToast(message, type = 'success') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastText').textContent = message;
+      toast.className = 'toast ' + type + ' show';
+      setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+    
+    async function giveawayAction(action, messageId) {
+      try {
+        const res = await fetch('/api/<%= guild.id %>/giveaway/' + action, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messageId: messageId })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(data.message || 'تم بنجاح', 'success');
+          setTimeout(() => location.reload(), 1500);
+        } else {
+          showToast(data.error || 'حدث خطأ', 'error');
+        }
+      } catch (e) {
+        showToast('حدث خطأ في الاتصال', 'error');
+      }
+    }
+  </script>
+</body>
+</html>

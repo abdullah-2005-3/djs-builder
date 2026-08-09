@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>سجلات المراقبة - <%= guild.name %></title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Color+Emoji&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+  <style>
+    :root {
+      --bg-primary: #030305;
+      --bg-secondary: #0a0a0f;
+      --bg-card: #12121a;
+      --bg-card-hover: #1a1a25;
+      --accent: #5865F2;
+      --accent-light: #7289DA;
+      --accent-glow: rgba(88, 101, 242, 0.3);
+      --purple: #9b59b6;
+      --pink: #e91e63;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --text-primary: #ffffff;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --border: rgba(255,255,255,0.06);
+      --radius: 16px;
+      --radius-sm: 10px;
+    }
+    
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Inter', 'Noto Color Emoji', sans-serif; background: var(--bg-primary); color: var(--text-primary); min-height: 100vh; overflow-x: hidden; }
+    a { color: inherit; text-decoration: none; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 6px; }
+    
+    .bg-effects { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+    .bg-gradient-1 { position: absolute; top: -20%; right: -15%; width: 50%; height: 50%; background: radial-gradient(circle, rgba(88,101,242,0.12) 0%, transparent 60%); filter: blur(80px); }
+    .bg-gradient-2 { position: absolute; bottom: -20%; left: -15%; width: 40%; height: 40%; background: radial-gradient(circle, rgba(16,185,129,0.08) 0%, transparent 60%); filter: blur(80px); }
+    .bg-grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px); background-size: 50px 50px; }
+    
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; border-radius: var(--radius-sm); font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); border: none; }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-light)); color: white; box-shadow: 0 4px 15px var(--accent-glow); }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 25px var(--accent-glow); }
+    .btn-secondary { background: rgba(255,255,255,0.03); color: var(--text-primary); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: rgba(255,255,255,0.06); border-color: var(--accent); }
+    .btn-success { background: linear-gradient(135deg, var(--success), #059669); color: white; }
+    .btn-success:hover { box-shadow: 0 8px 20px rgba(16,185,129,0.3); }
+    .btn-danger { background: linear-gradient(135deg, var(--danger), #dc2626); color: white; }
+    .btn-danger:hover { box-shadow: 0 8px 20px rgba(239,68,68,0.3); }
+    .btn-sm { padding: 8px 16px; font-size: 13px; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
+    
+    .sidebar { width: 280px; height: 100vh; position: fixed; right: 0; top: 0; background: rgba(10,10,15,0.95); backdrop-filter: blur(20px); border-left: 1px solid var(--border); display: flex; flex-direction: column; z-index: 100; }
+    .sidebar-header { padding: 24px; border-bottom: 1px solid var(--border); background: rgba(0,0,0,0.2); }
+    .guild-card { display: flex; align-items: center; gap: 14px; }
+    .guild-icon-wrapper { position: relative; }
+    .guild-icon { width: 52px; height: 52px; border-radius: var(--radius-sm); border: 2px solid transparent; background: linear-gradient(var(--bg-card), var(--bg-card)) padding-box, linear-gradient(135deg, var(--accent), var(--purple)) border-box; }
+    .guild-icon-placeholder { width: 52px; height: 52px; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; color: var(--accent); border: 2px solid transparent; background: linear-gradient(var(--bg-card), var(--bg-card)) padding-box, linear-gradient(135deg, var(--accent), var(--purple)) border-box; }
+    .guild-status { position: absolute; bottom: -2px; left: -2px; width: 16px; height: 16px; background: var(--success); border-radius: 50%; border: 3px solid var(--bg-secondary); }
+    .guild-info { flex: 1; min-width: 0; }
+    .guild-name { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+    .guild-meta { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; }
+    
+    .sidebar-nav { flex: 1; padding: 16px; overflow-y: auto; }
+    .nav-section { margin-bottom: 24px; }
+    .nav-section-title { font-size: 10px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; padding: 8px 14px; }
+    .nav-link { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--radius-sm); color: var(--text-secondary); font-size: 14px; font-weight: 500; margin-bottom: 4px; transition: all 0.3s; position: relative; overflow: hidden; }
+    .nav-link::before { content: ''; position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 3px; height: 0; background: var(--accent); border-radius: 3px; transition: height 0.3s; }
+    .nav-link:hover { background: rgba(255,255,255,0.03); color: var(--text-primary); }
+    .nav-link.active { background: rgba(88,101,242,0.15); color: var(--accent); }
+    .nav-link.active::before { height: 60%; }
+    .nav-link i { font-size: 20px; }
+    
+    .sidebar-footer { padding: 16px; border-top: 1px solid var(--border); background: rgba(0,0,0,0.2); }
+    .back-btn { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-secondary); font-size: 13px; font-weight: 500; transition: all 0.3s; }
+    .back-btn:hover { background: rgba(255,255,255,0.05); color: var(--text-primary); border-color: var(--accent); }
+    
+    .main { margin-right: 280px; padding: 40px; min-height: 100vh; position: relative; z-index: 1; }
+    .page-header { margin-bottom: 32px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+    .page-header h1 { font-size: 36px; font-weight: 800; background: linear-gradient(135deg, #fff, var(--text-secondary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; display: flex; align-items: center; }
+    .page-header h1 i { margin-left: 12px; -webkit-text-fill-color: var(--success); }
+    .page-header p { color: var(--text-secondary); margin-top: 8px; }
+    
+    /* Alert Banner */
+    .alert-banner { padding: 18px 24px; border-radius: var(--radius); margin-bottom: 28px; display: flex; align-items: center; gap: 14px; }
+    .alert-banner.warning { background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.3); color: var(--warning); }
+    .alert-banner.info { background: rgba(88,101,242,0.1); border: 1px solid rgba(88,101,242,0.3); color: var(--accent-light); }
+    .alert-banner.success { background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.3); color: var(--success); }
+    .alert-banner i { font-size: 24px; }
+    .alert-banner-content { flex: 1; }
+    .alert-banner-content strong { display: block; margin-bottom: 4px; }
+    .alert-banner-content p { font-size: 14px; opacity: 0.9; }
+    
+    /* Stats Row */
+    .stats-row { display: flex; gap: 18px; margin-bottom: 28px; flex-wrap: wrap; }
+    .mini-stat { background: linear-gradient(145deg, var(--bg-card), rgba(18,18,26,0.6)); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 20px 28px; display: flex; align-items: center; gap: 16px; transition: all 0.3s; flex: 1; min-width: 180px; }
+    .mini-stat:hover { border-color: var(--accent); transform: translateY(-3px); }
+    .mini-stat i { font-size: 28px; }
+    .mini-stat:nth-child(1) i { color: var(--success); }
+    .mini-stat:nth-child(2) i { color: var(--accent); }
+    .mini-stat:nth-child(3) i { color: var(--warning); }
+    .mini-stat:nth-child(4) i { color: var(--danger); }
+    .mini-stat-value { font-size: 26px; font-weight: 800; }
+    .mini-stat-label { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    
+    /* Setup Card */
+    .setup-card { background: linear-gradient(145deg, var(--bg-card), rgba(18,18,26,0.6)); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px; margin-bottom: 28px; }
+    .setup-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 16px; }
+    .setup-card-header h3 { font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+    .setup-card-header h3 i { color: var(--accent); }
+    
+    .form-group { margin-bottom: 20px; }
+    .form-group label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 10px; color: var(--text-secondary); }
+    .form-group select, .form-group input { width: 100%; padding: 14px 16px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-primary); font-size: 14px; transition: all 0.3s; }
+    .form-group select:focus, .form-group input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+    .form-group select option { background: var(--bg-card); color: var(--text-primary); }
+    .form-hint { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+    
+    .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; }
+    
+    /* Events Grid */
+    .events-section { margin-top: 32px; }
+    .events-section h3 { font-size: 18px; font-weight: 600; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
+    .events-section h3 i { color: var(--accent); }
+    
+    .events-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+    
+    .event-card { background: linear-gradient(145deg, var(--bg-card), rgba(18,18,26,0.6)); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 20px; transition: all 0.3s; }
+    .event-card:hover { border-color: rgba(88,101,242,0.3); transform: translateY(-2px); }
+    .event-card.disabled { opacity: 0.5; }
+    .event-card.disabled .event-status { background: rgba(239,68,68,0.15); color: var(--danger); }
+    
+    .event-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .event-name { font-weight: 600; display: flex; align-items: center; gap: 10px; }
+    .event-name i { font-size: 20px; color: var(--accent); }
+    .event-status { padding: 4px 12px; border-radius: 50px; font-size: 11px; font-weight: 600; }
+    .event-status.enabled { background: rgba(16,185,129,0.15); color: var(--success); }
+    .event-status.disabled { background: rgba(239,68,68,0.15); color: var(--danger); }
+    
+    .event-settings { display: flex; flex-direction: column; gap: 12px; }
+    .event-setting { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--text-secondary); }
+    .event-setting-label { display: flex; align-items: center; gap: 8px; }
+    .event-setting-label i { font-size: 16px; color: var(--text-muted); }
+    .event-setting-value { color: var(--text-primary); font-weight: 500; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    
+    .event-actions { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; gap: 8px; }
+    .event-actions button { flex: 1; }
+    
+    /* Toggle Switch */
+    .toggle-switch { position: relative; width: 48px; height: 26px; cursor: pointer; }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider { position: absolute; inset: 0; background: rgba(255,255,255,0.1); border-radius: 50px; transition: all 0.3s; }
+    .toggle-slider::before { content: ''; position: absolute; width: 20px; height: 20px; left: 3px; top: 3px; background: var(--text-muted); border-radius: 50%; transition: all 0.3s; }
+    .toggle-switch input:checked + .toggle-slider { background: var(--success); }
+    .toggle-switch input:checked + .toggle-slider::before { transform: translateX(22px); background: white; }
+    
+    /* Color Picker */
+    .color-picker-wrapper { display: flex; align-items: center; gap: 12px; }
+    .color-picker-preview { width: 36px; height: 36px; border-radius: var(--radius-sm); border: 2px solid var(--border); cursor: pointer; }
+    .color-picker-input { flex: 1; }
+    
+    /* Channel Select */
+    .channel-select { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; transition: all 0.3s; }
+    .channel-select:hover { border-color: var(--accent); }
+    .channel-select i { color: var(--text-muted); }
+    .channel-select span { flex: 1; color: var(--text-primary); }
+    
+    /* Empty State */
+    .empty-state { text-align: center; padding: 80px 20px; background: linear-gradient(145deg, var(--bg-card), rgba(18,18,26,0.6)); border: 1px solid var(--border); border-radius: var(--radius); }
+    .empty-state i { font-size: 64px; color: var(--success); margin-bottom: 24px; opacity: 0.3; }
+    .empty-state h3 { font-size: 22px; margin-bottom: 12px; }
+    .empty-state p { color: var(--text-secondary); margin-bottom: 24px; }
+    
+    /* Toast */
+    .toast { position: fixed; bottom: 24px; left: 24px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 16px 24px; display: flex; align-items: center; gap: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.4); transform: translateY(120px); opacity: 0; transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); z-index: 3000; }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast.success { border-color: var(--success); }
+    .toast.success i { color: var(--success); }
+    .toast.error { border-color: var(--danger); }
+    .toast.error i { color: var(--danger); }
+    
+    /* Modal */
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(8px); align-items: center; justify-content: center; z-index: 2000; }
+    .modal.show { display: flex; }
+    .modal-content { background: linear-gradient(145deg, var(--bg-card), rgba(18,18,26,0.95)); border: 1px solid var(--border); border-radius: var(--radius); width: 500px; max-width: 90%; max-height: 80vh; overflow-y: auto; box-shadow: 0 25px 60px rgba(0,0,0,0.5); animation: modalIn 0.3s ease; }
+    @keyframes modalIn { from { opacity: 0; transform: scale(0.95) translateY(20px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+    .modal-header { padding: 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; background: var(--bg-card); z-index: 1; }
+    .modal-header h3 { font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+    .modal-header h3 i { color: var(--accent); }
+    .modal-close { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 24px; transition: all 0.3s; }
+    .modal-close:hover { color: var(--text-primary); transform: rotate(90deg); }
+    .modal-body { padding: 24px; }
+    .modal-footer { padding: 20px 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; position: sticky; bottom: 0; background: var(--bg-card); }
+    
+    /* Channels List in Modal */
+    .channels-list { max-height: 300px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+    .channel-item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; cursor: pointer; transition: all 0.2s; border-bottom: 1px solid var(--border); }
+    .channel-item:last-child { border-bottom: none; }
+    .channel-item:hover { background: rgba(88,101,242,0.1); }
+    .channel-item.selected { background: rgba(88,101,242,0.2); }
+    .channel-item i { color: var(--text-muted); font-size: 18px; }
+    .channel-item span { flex: 1; }
+    .channel-item .check { color: var(--success); display: none; }
+    .channel-item.selected .check { display: block; }
+    
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-in { animation: fadeIn 0.5s ease forwards; }
+    
+    @media (max-width: 992px) {
+      .sidebar { transform: translateX(100%); transition: transform 0.3s; }
+      .sidebar.open { transform: translateX(0); }
+      .main { margin-right: 0; padding: 20px; padding-top: 70px; }
+      .mobile-menu-btn { position: fixed; top: 16px; right: 16px; z-index: 101; width: 44px; height: 44px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; color: var(--text-primary); font-size: 22px; cursor: pointer; }
+      .events-grid { grid-template-columns: 1fr; }
+      .page-header h1 { font-size: 24px; }
+      .stats-row { flex-direction: column; }
+      .mini-stat { min-width: auto; }
+    }
+    @media (min-width: 993px) { .mobile-menu-btn { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="bg-effects"><div class="bg-gradient-1"></div><div class="bg-gradient-2"></div><div class="bg-grid"></div></div>
+  
+  <button class="mobile-menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('open')"><i class="ri-menu-line"></i></button>
+  
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="guild-card">
+        <div class="guild-icon-wrapper">
+          <% if (guild.icon) { %><img src="https://cdn.discordapp.com/icons/<%= guild.id %>/<%= guild.icon %>.png?size=128" alt="<%= guild.name %>" class="guild-icon"><% } else { %><div class="guild-icon-placeholder"><%= guild.name.charAt(0).toUpperCase() %></div><% } %>
+          <div class="guild-status"></div>
+        </div>
+        <div class="guild-info">
+          <div class="guild-name"><%= guild.name %></div>
+          <div class="guild-meta"><i class="ri-group-line"></i> <%= (guild.memberCount || 0).toLocaleString() %> عضو</div>
+        </div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section"><div class="nav-section-title">الرئيسية</div><a href="/dashboard/<%= guild.id %>" class="nav-link"><i class="ri-dashboard-3-line"></i><span>نظرة عامة</span></a></div>
+      <div class="nav-section"><div class="nav-section-title">الميزات</div>
+        <a href="/dashboard/<%= guild.id %>/levels" class="nav-link"><i class="ri-bar-chart-grouped-line"></i><span>نظام المستويات</span></a>
+        <a href="/dashboard/<%= guild.id %>/giveaways" class="nav-link"><i class="ri-gift-2-line"></i><span>الهدايا</span></a>
+        <a href="/dashboard/<%= guild.id %>/logs" class="nav-link active"><i class="ri-shield-check-line"></i><span>سجلات المراقبة</span></a>
+      </div>
+    </nav>
+    <div class="sidebar-footer"><a href="/dashboard" class="back-btn"><i class="ri-arrow-right-line"></i><span>العودة للوحة التحكم</span></a></div>
+  </aside>
+  
+  <main class="main">
+    <div class="page-header animate-in">
+      <div><h1><i class="ri-shield-check-line"></i> سجلات المراقبة</h1><p>إدارة وتخصيص سجلات الأحداث في السيرفر</p></div>
+    </div>
+    
+    <% if (configSource === 'code') { %>
+      <!-- Code Mode - Read Only -->
+      <div class="alert-banner warning animate-in" style="animation-delay: 0.05s">
+        <i class="ri-code-s-slash-line"></i>
+        <div class="alert-banner-content">
+          <strong>⚙️ وضع القراءة فقط (من الكود)</strong>
+          <p>إعدادات السجلات محددة في الكود. لتعديلها من لوحة التحكم، فعّل <code>database: true</code> في إعدادات نظام السجلات.</p>
+        </div>
+      </div>
+    <% } else if (databaseEnabled && logConfig) { %>
+      <!-- Database Enabled - Success Banner -->
+      <div class="alert-banner success animate-in" style="animation-delay: 0.05s">
+        <i class="ri-checkbox-circle-line"></i>
+        <div class="alert-banner-content">
+          <strong>✅ نظام السجلات مفعل</strong>
+          <p>يمكنك تعديل جميع الإعدادات من هذه الصفحة. التغييرات يتم حفظها تلقائياً.</p>
+        </div>
+      </div>
+    <% } else if (databaseEnabled && !logConfig) { %>
+      <!-- Database Enabled but No Config -->
+      <div class="alert-banner info animate-in" style="animation-delay: 0.05s">
+        <i class="ri-information-line"></i>
+        <div class="alert-banner-content">
+          <strong>📝 لم يتم إعداد السجلات بعد</strong>
+          <p>قم بتحديد القناة الافتراضية لبدء تسجيل الأحداث في هذا السيرفر.</p>
+        </div>
+      </div>
+    <% } else { %>
+      <!-- No Database and No Config -->
+      <div class="alert-banner warning animate-in" style="animation-delay: 0.05s">
+        <i class="ri-error-warning-line"></i>
+        <div class="alert-banner-content">
+          <strong>⚠️ لم يتم ضبط إعدادات السجلات</strong>
+          <p>هذا السيرفر غير موجود في إعدادات نظام السجلات. أضفه في الكود أو فعّل <code>database: true</code> للتحكم من هنا.</p>
+        </div>
+      </div>
+    <% } %>
+    
+    <!-- Stats Row -->
+    <div class="stats-row animate-in" style="animation-delay: 0.1s">
+      <div class="mini-stat">
+        <i class="ri-checkbox-circle-line"></i>
+        <div>
+          <div class="mini-stat-value"><%= enabledEvents %></div>
+          <div class="mini-stat-label">حدث مفعل</div>
+        </div>
+      </div>
+      <div class="mini-stat">
+        <i class="ri-close-circle-line"></i>
+        <div>
+          <div class="mini-stat-value"><%= disabledEvents %></div>
+          <div class="mini-stat-label">حدث معطل</div>
+        </div>
+      </div>
+      <div class="mini-stat">
+        <i class="ri-palette-line"></i>
+        <div>
+          <div class="mini-stat-value"><%= customColors %></div>
+          <div class="mini-stat-label">لون مخصص</div>
+        </div>
+      </div>
+      <div class="mini-stat">
+        <i class="ri-git-branch-line"></i>
+        <div>
+          <div class="mini-stat-value"><%= customChannels %></div>
+          <div class="mini-stat-label">قناة مخصصة</div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Main Setup Card -->
+    <div class="setup-card animate-in" style="animation-delay: 0.15s">
+      <div class="setup-card-header">
+        <h3><i class="ri-settings-3-line"></i> الإعدادات الأساسية</h3>
+        <% if (databaseEnabled && logConfig) { %>
+          <button class="btn btn-danger btn-sm" onclick="resetConfig()"><i class="ri-refresh-line"></i> إعادة تعيين</button>
+        <% } %>
+      </div>
+      
+      <div class="form-row">
+        <div class="form-group">
+          <label><i class="ri-hashtag"></i> القناة الافتراضية للسجلات</label>
+          <% if (databaseEnabled) { %>
+            <select id="defaultChannel" onchange="updateDefaultChannel(this.value)">
+              <option value="">-- اختر قناة --</option>
+              <% channels.forEach(channel => { %>
+                <option value="<%= channel.id %>" <%= logConfig && logConfig.channelId === channel.id ? 'selected' : '' %>>#<%= channel.name %></option>
+              <% }); %>
+            </select>
+          <% } else if (configSource === 'code' && logConfig) { %>
+            <div class="channel-select" style="cursor: not-allowed; opacity: 0.8;">
+              <i class="ri-hashtag"></i>
+              <span><%= logConfig.channelId ? '#' + (channels.find(c => c.id === logConfig.channelId)?.name || logConfig.channelId) : 'يتم تحديدها لكل حدث' %></span>
+              <i class="ri-lock-line" style="color: var(--warning);"></i>
+            </div>
+          <% } else { %>
+            <div class="channel-select" style="cursor: not-allowed; opacity: 0.5;">
+              <i class="ri-hashtag"></i>
+              <span>غير محدد</span>
+            </div>
+          <% } %>
+          <div class="form-hint">
+            <% if (configSource === 'code') { %>
+              <i class="ri-information-line"></i> هذه القيمة محددة في الكود ولا يمكن تعديلها من هنا
+            <% } else { %>
+              القناة التي سيتم إرسال جميع السجلات إليها بشكل افتراضي
+            <% } %>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Events Section -->
+    <% if (logConfig || databaseEnabled) { %>
+    <div class="events-section animate-in" style="animation-delay: 0.2s">
+      <h3><i class="ri-list-check-2"></i> أنواع الأحداث (<%= eventTypes.length %>)</h3>
+      
+      <div class="events-grid">
+        <% eventTypes.forEach((event, index) => { 
+          const isDisabled = logConfig && logConfig.disable && logConfig.disable.includes(event.value);
+          const customChannel = logConfig && logConfig.channels && logConfig.channels[event.value];
+          const customColor = logConfig && logConfig.colors && logConfig.colors[event.value];
+          const canEdit = databaseEnabled; // يمكن التعديل فقط في وضع Database
+        %>
+          <div class="event-card <%= isDisabled ? 'disabled' : '' %>" data-event="<%= event.value %>" style="animation-delay: <%= 0.25 + (index * 0.02) %>s">
+            <div class="event-header">
+              <div class="event-name"><i class="<%= event.icon %>"></i> <%= event.name %></div>
+              <span class="event-status <%= isDisabled ? 'disabled' : 'enabled' %>"><%= isDisabled ? 'معطل' : 'مفعل' %></span>
+            </div>
+            
+            <div class="event-settings">
+              <div class="event-setting">
+                <div class="event-setting-label"><i class="ri-hashtag"></i> القناة</div>
+                <div class="event-setting-value" title="<%= customChannel ? '#' + (channels.find(c => c.id === customChannel)?.name || customChannel) : 'الافتراضية' %>">
+                  <%= customChannel ? '#' + (channels.find(c => c.id === customChannel)?.name || customChannel) : 'الافتراضية' %>
+                </div>
+              </div>
+              <div class="event-setting">
+                <div class="event-setting-label"><i class="ri-palette-line"></i> اللون</div>
+                <div class="event-setting-value" style="<%= customColor ? 'color: ' + customColor : '' %>">
+                  <%= customColor || 'افتراضي' %>
+                </div>
+              </div>
+            </div>
+            
+            <% if (canEdit) { %>
+              <div class="event-actions">
+                <button class="btn btn-secondary btn-sm" onclick="openEventSettings('<%= event.value %>', '<%= event.name %>')"><i class="ri-settings-3-line"></i> تعديل</button>
+                <button class="btn <%= isDisabled ? 'btn-success' : 'btn-danger' %> btn-sm" onclick="toggleEvent('<%= event.value %>', <%= isDisabled %>)">
+                  <i class="<%= isDisabled ? 'ri-play-line' : 'ri-pause-line' %>"></i> <%= isDisabled ? 'تفعيل' : 'تعطيل' %>
+                </button>
+              </div>
+            <% } else { %>
+              <div class="event-actions" style="opacity: 0.5;">
+                <div style="flex: 1; text-align: center; font-size: 12px; color: var(--text-muted);">
+                  <i class="ri-lock-line"></i> محدد في الكود
+                </div>
+              </div>
+            <% } %>
+          </div>
+        <% }); %>
+      </div>
+    </div>
+    <% } else { %>
+    <!-- Empty State when no config -->
+    <div class="empty-state animate-in" style="animation-delay: 0.2s">
+      <i class="ri-shield-check-line"></i>
+      <h3>لم يتم إعداد السجلات لهذا السيرفر</h3>
+      <p>أضف هذا السيرفر في إعدادات نظام السجلات في الكود، أو فعّل وضع Database للتحكم من هنا.</p>
+    </div>
+    <% } %>
+  </main>
+  
+  <!-- Event Settings Modal -->
+  <div class="modal" id="eventModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3><i class="ri-settings-3-line"></i> إعدادات: <span id="eventModalTitle"></span></h3>
+        <button class="modal-close" onclick="closeEventModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="currentEventType">
+        
+        <div class="form-group">
+          <label><i class="ri-hashtag"></i> قناة مخصصة (اختياري)</label>
+          <select id="eventChannel">
+            <option value="">استخدم القناة الافتراضية</option>
+            <% channels.forEach(channel => { %>
+              <option value="<%= channel.id %>">#<%= channel.name %></option>
+            <% }); %>
+          </select>
+          <div class="form-hint">اترك فارغاً لاستخدام القناة الافتراضية</div>
+        </div>
+        
+        <div class="form-group">
+          <label><i class="ri-palette-line"></i> لون مخصص</label>
+          <div class="color-picker-wrapper">
+            <input type="color" id="eventColorPicker" class="color-picker-preview" value="#5865F2">
+            <input type="text" id="eventColor" class="color-picker-input" placeholder="مثال: Red, #FF5733, أو اتركه فارغاً">
+          </div>
+          <div class="form-hint">يمكنك كتابة اسم اللون (Red, Blue, Green...) أو كود HEX</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeEventModal()">إلغاء</button>
+        <button class="btn btn-primary" onclick="saveEventSettings()"><i class="ri-save-line"></i> حفظ</button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Confirm Modal -->
+  <div class="modal" id="confirmModal">
+    <div class="modal-content" style="max-width: 400px;">
+      <div class="modal-header">
+        <h3 id="confirmTitle"><i class="ri-question-line" style="color: var(--warning);"></i> تأكيد</h3>
+        <button class="modal-close" onclick="closeConfirmModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmMessage" style="font-size: 15px; text-align: center; padding: 10px 0;"></p>
+      </div>
+      <div class="modal-footer" style="justify-content: center;">
+        <button class="btn btn-secondary" onclick="closeConfirmModal()">إلغاء</button>
+        <button class="btn btn-primary" id="confirmBtn" style="background: var(--danger);"><i class="ri-check-line"></i> تأكيد</button>
+      </div>
+    </div>
+  </div>
+  
+  <div class="toast" id="toast"><i class="ri-checkbox-circle-line"></i> <span></span></div>
+  
+  <script>
+    const guildId = '<%= guild.id %>';
+    const databaseEnabled = <%= databaseEnabled %>;
+    const logConfig = <%- JSON.stringify(logConfig || null) %>;
+    
+    function showToast(message, type = 'success') {
+      const toast = document.getElementById('toast');
+      toast.querySelector('span').textContent = message;
+      toast.querySelector('i').className = type === 'success' ? 'ri-checkbox-circle-line' : 'ri-error-warning-line';
+      toast.className = 'toast ' + type + ' show';
+      setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+    
+    // Confirm Modal Functions
+    let confirmCallback = null;
+    function showConfirm(message, callback, title = 'تأكيد') {
+      document.getElementById('confirmMessage').textContent = message;
+      document.getElementById('confirmTitle').innerHTML = '<i class="ri-question-line" style="color: var(--warning);"></i> ' + title;
+      confirmCallback = callback;
+      document.getElementById('confirmModal').classList.add('show');
+    }
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.remove('show');
+      confirmCallback = null;
+    }
+    document.getElementById('confirmBtn').addEventListener('click', function() {
+      if (confirmCallback) confirmCallback();
+      closeConfirmModal();
+    });
+    
+    async function updateDefaultChannel(channelId) {
+      if (!databaseEnabled) return;
+      try {
+        const res = await fetch(`/api/${guildId}/logs/channel`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ channelId })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast('تم تحديث القناة الافتراضية');
+        } else {
+          showToast(data.error || 'حدث خطأ', 'error');
+        }
+      } catch (e) {
+        showToast('حدث خطأ في الاتصال', 'error');
+      }
+    }
+    
+    async function toggleEvent(eventType, currentlyDisabled) {
+      if (!databaseEnabled) return;
+      try {
+        const res = await fetch(`/api/${guildId}/logs/toggle`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ eventType, enable: currentlyDisabled })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(currentlyDisabled ? 'تم تفعيل الحدث' : 'تم تعطيل الحدث');
+          setTimeout(() => location.reload(), 1000);
+        } else {
+          showToast(data.error || 'حدث خطأ', 'error');
+        }
+      } catch (e) {
+        showToast('حدث خطأ في الاتصال', 'error');
+      }
+    }
+    
+    function openEventSettings(eventType, eventName) {
+      document.getElementById('currentEventType').value = eventType;
+      document.getElementById('eventModalTitle').textContent = eventName;
+      
+      // Load current settings
+      const currentChannel = logConfig?.channels?.[eventType] || '';
+      const currentColor = logConfig?.colors?.[eventType] || '';
+      
+      document.getElementById('eventChannel').value = currentChannel;
+      document.getElementById('eventColor').value = currentColor;
+      if (currentColor.startsWith('#')) {
+        document.getElementById('eventColorPicker').value = currentColor;
+      }
+      
+      document.getElementById('eventModal').classList.add('show');
+    }
+    
+    function closeEventModal() {
+      document.getElementById('eventModal').classList.remove('show');
+    }
+    
+    // Sync color picker with text input
+    document.getElementById('eventColorPicker').addEventListener('input', function() {
+      document.getElementById('eventColor').value = this.value;
+    });
+    
+    async function saveEventSettings() {
+      const eventType = document.getElementById('currentEventType').value;
+      const channel = document.getElementById('eventChannel').value;
+      const color = document.getElementById('eventColor').value;
+      
+      try {
+        const res = await fetch(`/api/${guildId}/logs/event`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ eventType, channel, color })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast('تم حفظ الإعدادات');
+          closeEventModal();
+          setTimeout(() => location.reload(), 1000);
+        } else {
+          showToast(data.error || 'حدث خطأ', 'error');
+        }
+      } catch (e) {
+        showToast('حدث خطأ في الاتصال', 'error');
+      }
+    }
+    
+    function resetConfig() {
+      showConfirm('هل أنت متأكد من إعادة تعيين جميع إعدادات السجلات؟', async () => {
+        try {
+          const res = await fetch(`/api/${guildId}/logs/reset`, { method: 'POST' });
+          const data = await res.json();
+          if (data.success) {
+            showToast('تم إعادة تعيين الإعدادات');
+            setTimeout(() => location.reload(), 1000);
+          } else {
+            showToast(data.error || 'حدث خطأ', 'error');
+          }
+        } catch (e) {
+          showToast('حدث خطأ في الاتصال', 'error');
+        }
+      }, 'إعادة تعيين');
+    }
+  </script>
+</body>
+</html>
