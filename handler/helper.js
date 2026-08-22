@@ -111,7 +111,7 @@ async function terminalInfo(client, options, data) {
       rowColors[5](
         options.Status.activities
           ? Array.isArray(options.Status.activities)
-            ? options.Status.activities[0]
+            ? options.Status.activities[0] || "Not Defined"
             : options.Status.activities
           : "Not Defined",
       ),

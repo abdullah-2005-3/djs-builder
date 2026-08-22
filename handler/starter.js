@@ -165,43 +165,55 @@ async function starter(client, options) {
   client.login(token);
   client.once("clientReady", () => {
     if (Status) {
-      const activities = Array.isArray(Status.activities)
-        ? Status.activities
-        : [Status.activities];
+     
+      let activities = [];
+      if (Status.activities) {
+        activities = Array.isArray(Status.activities)
+          ? Status.activities.filter((act) => typeof act === "string" && act.trim().length > 0)
+          : typeof Status.activities === "string" && Status.activities.trim().length > 0
+            ? [Status.activities]
+            : [];
+      }
+
       const type = Status.type ?? 0;
       const time = Status.time ?? 20000;
       const presence = Status.status ?? "online";
 
-      let index = 0;
-
-      if (Status.url) {
-        setInterval(() => {
-          client.user.setPresence({
-            activities: [
-              { name: activities[index], type },
-              { type: 1, url: Status.url },
-            ],
-            status: presence,
-          });
-        }, 60 * 1000);
-      } else {
+     
+      if (activities.length === 0) {
         client.user.setPresence({
-          activities: [{ name: activities[index], type }],
           status: presence,
+          activities: [],
         });
+        return;
       }
 
+      let index = 0;
+
+      const updatePresence = (currentActivity) => {
+        const activityList = [{ name: currentActivity, type }];
+        if (Status.url) {
+          activityList.push({ type: 1, url: Status.url });
+        }
+        client.user.setPresence({
+          activities: activityList,
+          status: presence,
+        });
+      };
+
+
+      updatePresence(activities[index]);
+
+     
       if (activities.length > 1) {
         setInterval(() => {
           index = (index + 1) % activities.length;
-          client.user.setPresence({
-            activities: [{ name: activities[index], type }],
-            status: presence,
-          });
+          updatePresence(activities[index]);
         }, time);
       }
     }
   });
+
 
   //////////////////////////////////////////? Prefix Loader ////////////////////////////////////////////////////////
 
