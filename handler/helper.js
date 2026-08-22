@@ -104,12 +104,12 @@ async function terminalInfo(client, options, data) {
     ],
     [
       rowColors[2]("Bot Status"),
-      rowColors[2](options.Status.status || "Not Defined"),
+      rowColors[2](options.Status?.status || "Not Defined"),
     ],
     [
       rowColors[5]("Bot Activity"),
       rowColors[5](
-        options.Status.activities
+        options.Status?.activities
           ? Array.isArray(options.Status.activities)
             ? options.Status.activities[0] || "Not Defined"
             : options.Status.activities
