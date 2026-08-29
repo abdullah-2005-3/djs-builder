@@ -1,3 +1,4 @@
+const { PermissionsBitField } = require("discord.js");
 const {
   readFile,
   cooldowns,
@@ -286,12 +287,24 @@ async function starter(client, options) {
         return;
     }
 
-    if (
-      command.Permissions &&
-      message.member &&
-      !command.Permissions.every((perm) => message.member.permissions.has(perm))
-    )
-      return;
+    if (command.Permissions && Array.isArray(command.Permissions) && message.guild && message.member) {
+      const memberPerms = message.member.permissions;
+      if (memberPerms && typeof memberPerms.has === "function") {
+        const hasPermissions = command.Permissions.every((perm) => {
+          try {
+            return (
+              memberPerms.has(perm) ||
+              (PermissionsBitField.Flags[perm] &&
+                memberPerms.has(PermissionsBitField.Flags[perm]))
+            );
+          } catch {
+            return false;
+          }
+        });
+
+        if (!hasPermissions) return;
+      }
+    }
 
     if (command.Blacklist) {
       const userBlacklisted = await isBlacklisted(
@@ -409,18 +422,34 @@ async function starter(client, options) {
       });
     }
 
-    if (
-      command.Permissions &&
-      interaction.member &&
-      !command.Permissions.every((perm) =>
-        interaction.member.permissions.has(perm)
-      )
-    ) {
-      return interaction.reply({
-        content:
-          "`❌` You do not have enough permissions to execute this command.",
-        flags: 64,
-      });
+    if (command.Permissions && Array.isArray(command.Permissions) && interaction.guild) {
+      const memberPerms =
+        interaction.memberPermissions ||
+        (interaction.member?.permissions
+          ? new PermissionsBitField(BigInt(interaction.member.permissions))
+          : null);
+
+      if (memberPerms) {
+        const hasPermissions = command.Permissions.every((perm) => {
+          try {
+            return (
+              memberPerms.has(perm) ||
+              (PermissionsBitField.Flags[perm] &&
+                memberPerms.has(PermissionsBitField.Flags[perm]))
+            );
+          } catch {
+            return false;
+          }
+        });
+
+        if (!hasPermissions) {
+          return interaction.reply({
+            content:
+              "`❌` You do not have enough permissions to execute this command.",
+            flags: 64,
+          });
+        }
+      }
     }
 
     if (command.Blacklist) {
