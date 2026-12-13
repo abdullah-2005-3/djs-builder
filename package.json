@@ -1,6 +1,6 @@
 {
   "name": "djs-builder",
-  "version": "0.7.27",
+  "version": "0.7.28",
   "note": "🎉 Package Update v0.7.28!\n\n- 🛠️ Fixed anticrash/update crashes & improved error safety\n- ⚡ Better multi-bot support & event loading before login\n- 🔧 Fixed async order in CreateModal & CreateComponents + 8-digit hex colors\n- 🛡️ Safer cooldown, DM, and file loader handling\n\n- <:npm:1107014411375353968> Learn more on [NPM](https://www.npmjs.com/package/djs-builder)\n- <:Discord:906936109114753024> DISCORD SERVER : [LINK](https://discord.gg/myRzt9XCh2)",
   "description": "🎉 Full-featured Discord.js utilities: CreateComponents, CreateModal, Dashboard, Logging & more! 🥏",
   "main": "handler/starter.js",
