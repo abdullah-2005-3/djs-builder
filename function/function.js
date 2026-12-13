@@ -209,7 +209,9 @@ function CreateRow(components, rowOnly = false) {
 
       selectMenu.setCustomId(id);
       selectMenu.setPlaceholder(placeholder);
-      selectMenu.setRequired(options.required || false);
+      if (options.required !== undefined && typeof selectMenu.setRequired === "function") {
+        selectMenu.setRequired(options.required);
+      }
 
       if (min) {
         selectMenu.setMinValues(Math.min(min, data.length));
@@ -236,16 +238,10 @@ function CreateRow(components, rowOnly = false) {
       }
 
       if (defaultValues && Array.isArray(defaultValues)) {
-        let ty,
-          all = [];
-        if (type === "user") ty = selectMenu.setDefaultUsers(...defaultValues);
-        else if (type === "role")
-          ty = selectMenu.setDefaultRoles(...defaultValues);
+        if (type === "user") selectMenu.setDefaultUsers(...defaultValues);
+        else if (type === "role") selectMenu.setDefaultRoles(...defaultValues);
         else if (type === "channel")
-          ty = selectMenu.setDefaultChannels(...defaultValues);
-        for (const val of defaultValues) {
-          all.push({ type: ty, id: val });
-        }
+          selectMenu.setDefaultChannels(...defaultValues);
       }
 
       if (options.hasOwnProperty("disabled")) {
@@ -271,9 +267,9 @@ async function CreateModal(options) {
   const { id, title, components } = options;
   const modal = new ModalBuilder().setCustomId(id).setTitle(title);
 
-  components.forEach(async (com) => {
+  for (const com of components) {
     if (com.type === "textInput") {
-      com.components.forEach((component) => {
+      for (const component of com.components) {
         const {
           label,
           description,
@@ -297,11 +293,11 @@ async function CreateModal(options) {
         if (description) actionRow.setDescription(description);
 
         modal.addLabelComponents(actionRow);
-      });
+      }
     } else if (com.type === "menu") {
       const { type, options } = com.components;
 
-      const selectMenu = await CreateRow(
+      const selectMenu = CreateRow(
         [
           {
             type: type,
@@ -310,7 +306,6 @@ async function CreateModal(options) {
         ],
         true,
       );
-     
 
       const menu = new LabelBuilder().setLabel(
         options.mine_label || "Select an option",
@@ -326,9 +321,6 @@ async function CreateModal(options) {
       }
       if (options.mine_description)
         menu.setDescription(options.mine_description);
-
-      
-
 
       modal.addLabelComponents(menu);
     } else if (com.type === "file") {
@@ -348,7 +340,7 @@ async function CreateModal(options) {
 
       modal.addTextDisplayComponents(text);
     }
-  });
+  }
   return modal;
 }
 
@@ -362,7 +354,7 @@ async function CreateComponents(container, components) {
     result = [];
   }
 
-  components.forEach(async (item) => {
+  for (const item of components) {
     if (item.type === "text") {
       const text = new TextDisplayBuilder().setContent(item.content);
 
@@ -409,7 +401,7 @@ async function CreateComponents(container, components) {
         result.push(file);
       }
     } else if (item.type === "button") {
-      const but = await CreateRow(item.components);
+      const but = CreateRow(item.components);
       if (container === true) {
         result.addActionRowComponents(but);
       } else {
@@ -419,7 +411,7 @@ async function CreateComponents(container, components) {
       const menu_type = item.components.type;
       const options = item.components.options;
 
-      const menu = await CreateRow([
+      const menu = CreateRow([
         {
           type: menu_type,
           options: options,
@@ -468,12 +460,14 @@ async function CreateComponents(container, components) {
       if (container === true) {
         let colorValue = item.color;
         if (typeof colorValue === "string") {
-          colorValue = parseInt(colorValue.replace("#", ""), 16);
+          colorValue = parseInt(colorValue.replace("#", "").slice(0, 6), 16);
         }
-        result.setAccentColor(colorValue);
+        if (typeof colorValue === "number" && !Number.isNaN(colorValue)) {
+          result.setAccentColor(colorValue);
+        }
       }
     }
-  });
+  }
 
   if (container === true) {
     return [result];
@@ -486,16 +480,16 @@ async function CreateComponents(container, components) {
 
 async function GetUser(message) {
   const args = message.content.split(/\s+/).slice(1);
-  let user = message.mentions.members.first();
+  let user = message.mentions.members?.first() || null;
   let new_args = args;
 
-  if (!user && args[0]) {
+  if (!user && args[0] && message.guild) {
     const userId = args[0];
     user = await message.guild.members.fetch(userId).catch(() => null);
     new_args = args.slice(1);
   }
 
-  if (!user && message.reference) {
+  if (!user && message.reference && message.guild) {
     const repliedMessage = await message.channel.messages
       .fetch(message.reference.messageId)
       .catch(() => null);

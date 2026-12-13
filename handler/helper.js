@@ -37,6 +37,8 @@ async function readFile(dir) {
     dir = path.join(process.cwd(), dir);
   }
 
+  if (!fs.existsSync(dir)) return [];
+
   let final_file_data = [];
 
   const files = fs.readdirSync(dir, { withFileTypes: true });
@@ -47,7 +49,7 @@ async function readFile(dir) {
     if (file.isDirectory()) {
       const nested = await readFile(file_path);
       final_file_data = final_file_data.concat(nested);
-    } else {
+    } else if (file.name.endsWith(".js") || file.name.endsWith(".cjs")) {
       final_file_data.push({
         name: file.name,
         path: file_path,
@@ -95,7 +97,7 @@ async function terminalInfo(client, options, data) {
   );
 
   secondTable.push(
-    [rowColors[0]("Bot Owner"), rowColors[0](client.owner.id)],
+    [rowColors[0]("Bot Owner"), rowColors[0](client.owner?.id || "Not Defined")],
     [
       rowColors[1]("Bot Invite"),
       rowColors[1](
@@ -318,45 +320,54 @@ async function cmd_log(client, data, commandName, channelId) {
 //////////////////////////////////* Check update 🔼
 
 async function update(client, id, webhookURL) {
-  const { version, note: localNote } = require("../package.json");
+  try {
+    const { version, note: localNote } = require("../package.json");
 
-  const { data } = await axios.get(
-    `https://registry.npmjs.org/djs-builder/latest`,
-  );
-  const new_version = data.version;
-  const note = data.note || "";
-
-  if (
-    client.djs_builder_version &&
-    client.djs_builder_version === new_version
-  ) {
-    return;
-  }
-
-  if (new_version !== version) {
-    console.log(
-      chalk.yellow(
-        `⚠️ New version available: ${new_version} (Your version: ${version})`,
-      ),
+    const { data } = await axios.get(
+      `https://registry.npmjs.org/djs-builder/latest`,
+      { timeout: 10000 },
     );
+    const new_version = data.version;
+    const note = data.note || "";
 
-    const crash = new WebhookClient({ url: webhookURL });
+    if (
+      client.djs_builder_version &&
+      client.djs_builder_version === new_version
+    ) {
+      return;
+    }
 
-    const embed = new EmbedBuilder()
-      .setTitle("🎉 New version available")
-      .setDescription(
-        `${note}\n\n**Your version:** ${version} ⏰\n**New version:** ${new_version} 🚀\n- Try running \`npm i djs-builder@latest\` to update. ❤`,
-      )
-      .setColor("Yellow")
-      .setTimestamp();
+    if (new_version !== version) {
+      console.log(
+        chalk.yellow(
+          `⚠️ New version available: ${new_version} (Your version: ${version})`,
+        ),
+      );
 
-    await crash.send({ content: `<@${id}>`, embeds: [embed] }).catch((e) => {});
-  } else if (note && note !== localNote) {
-    console.log(chalk.cyan("📝 New note available without version change:"));
-    console.log(note);
+      if (webhookURL) {
+        const crash = new WebhookClient({ url: webhookURL });
+
+        const embed = new EmbedBuilder()
+          .setTitle("🎉 New version available")
+          .setDescription(
+            `${note}\n\n**Your version:** ${version} ⏰\n**New version:** ${new_version} 🚀\n- Try running \`npm i djs-builder@latest\` to update. ❤`,
+          )
+          .setColor("Yellow")
+          .setTimestamp();
+
+        await crash
+          .send({ content: id ? `<@${id}>` : "", embeds: [embed] })
+          .catch(() => {});
+      }
+    } else if (note && note !== localNote) {
+      console.log(chalk.cyan("📝 New note available without version change:"));
+      console.log(note);
+    }
+
+    client.djs_builder_version = new_version;
+  } catch {
+    // Ignore transient network errors during update checks
   }
-
-  client.djs_builder_version = new_version;
 }
 
 module.exports = {

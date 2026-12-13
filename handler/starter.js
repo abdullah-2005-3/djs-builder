@@ -7,11 +7,12 @@ const {
   cmd_log,
   update,
 } = require("./helper");
-let termenal = {
-  prefix: 0,
-  slash: 0,
-  events: 0,
-};
+function getCounts(client) {
+  if (!client.djsCounts) {
+    client.djsCounts = { prefix: 0, slash: 0, events: 0 };
+  }
+  return client.djsCounts;
+}
 
 async function loadPrefix(client, path) {
   const prefix_files = await readFile(path);
@@ -28,15 +29,18 @@ async function loadPrefix(client, path) {
       file_path: file.path,
     };
 
-    client.prefixCommands.set(command.name, commandWithMeta);
+    client.prefixCommands.set(command.name.toLowerCase(), commandWithMeta);
 
     if (Array.isArray(command.aliases)) {
       for (const alias of command.aliases) {
-        client.prefixCommands.set(alias, commandWithMeta);
+        if (typeof alias === "string") {
+          client.prefixCommands.set(alias.toLowerCase(), commandWithMeta);
+        }
       }
     }
   }
-  termenal.prefix = client.prefixCommands.size;
+  const counts = getCounts(client);
+  counts.prefix = client.prefixCommands.size;
   return client.prefixCommands.size;
 }
 
@@ -64,7 +68,8 @@ async function loadSlash(client, path) {
   );
   client.slashData = validSlashCommands.map((cmd) => cmd.data.toJSON());
 
-  termenal.slash = validSlashCommands.length;
+  const counts = getCounts(client);
+  counts.slash = validSlashCommands.length;
   return validSlashCommands.length;
 }
 
@@ -75,45 +80,45 @@ async function loadEvents(client, path) {
     client.djsEventListeners = new Map();
   }
 
+  for (const [filePath, { name, listener }] of client.djsEventListeners) {
+    client.removeListener(name, listener);
+    client.djsEventListeners.delete(filePath);
+  }
+
   for (const file of event_files) {
-    if (client.djsEventListeners.has(file.path)) {
-      const { name, listener } = client.djsEventListeners.get(file.path);
-      client.removeListener(name, listener);
-      client.djsEventListeners.delete(file.path);
-    }
     delete require.cache[require.resolve(file.path)];
   }
+
+  const counts = getCounts(client);
+  counts.events = 0;
 
   for (const file of event_files) {
     const event = require(file.path);
 
-    if (!event.name || (typeof event.run !== "function" && typeof event.execute !== "function")) continue;
+    if (
+      !event.name ||
+      (typeof event.run !== "function" && typeof event.execute !== "function")
+    )
+      continue;
 
-    let listener;
+    const listener = (...args) => {
+      if (typeof event.run === "function") {
+        return event.run(...args, client);
+      } else if (typeof event.execute === "function") {
+        return event.execute(...args, client);
+      }
+    };
+
     if (event.once) {
-      listener = (...args) => {
-        if (typeof event.run === "function") {
-          event.run(...args);
-        } else if (typeof event.execute === "function") {
-          event.execute(...args);
-        }
-      };
       client.once(event.name, listener);
     } else {
-      listener = (...args) => {
-        if (typeof event.run === "function") {
-          event.run(...args, client);
-        } else if (typeof event.execute === "function") {
-          event.execute(...args, client);
-        }
-      };
       client.on(event.name, listener);
     }
 
     client.djsEventListeners.set(file.path, { name: event.name, listener });
-    termenal.events++;
+    counts.events++;
   }
-  return termenal.events;
+  return counts.events;
 }
 
 async function reload(client, type) {
@@ -163,10 +168,8 @@ async function starter(client, options) {
 
 
   //////////////////////////////////////////* status set !////////////////////////////////////////////////////////
-  client.login(token);
   client.once("clientReady", () => {
     if (Status) {
-     
       let activities = [];
       if (Status.activities) {
         activities = Array.isArray(Status.activities)
@@ -180,7 +183,6 @@ async function starter(client, options) {
       const time = Status.time ?? 20000;
       const presence = Status.status ?? "online";
 
-     
       if (activities.length === 0) {
         client.user.setPresence({
           status: presence,
@@ -192,20 +194,17 @@ async function starter(client, options) {
       let index = 0;
 
       const updatePresence = (currentActivity) => {
-        const activityList = [{ name: currentActivity, type }];
-        if (Status.url) {
-          activityList.push({ type: 1, url: Status.url });
-        }
+        const activity = Status.url
+          ? { name: currentActivity, type: 1, url: Status.url }
+          : { name: currentActivity, type };
         client.user.setPresence({
-          activities: activityList,
+          activities: [activity],
           status: presence,
         });
       };
 
-
       updatePresence(activities[index]);
 
-     
       if (activities.length > 1) {
         setInterval(() => {
           index = (index + 1) % activities.length;
@@ -253,10 +252,10 @@ async function starter(client, options) {
     }
 
     if (content.startsWith(usedPrefix)) {
-      command_name = content.slice(usedPrefix.length).split(/\s+/)[0];
+      command_name = content.slice(usedPrefix.length).trim().split(/\s+/)[0]?.toLowerCase();
       pre = true;
     } else {
-      command_name = content.split(/\s+/)[0];
+      command_name = content.split(/\s+/)[0]?.toLowerCase();
     }
 
     if (!command_name) return;
@@ -266,19 +265,11 @@ async function starter(client, options) {
 
     if (!command) return;
 
-    const cooldown = await cooldowns(
-      client,
-      command.name,
-      command.cooldown || 0,
-      message.author
-    );
-    if (cooldown.type) return message.reply(cooldown.text);
-
     if (!pre && !command.fastUse) return;
 
     if (command.guildOnly && !message.guild) return;
     if (command.dmOnly && message.guild) return;
-    if (command.devOnly && message.author.id !== client.owner.id) return;
+    if (command.devOnly && message.author.id !== client.owner?.id) return;
     if (command.ownerOnly) {
       if (
         message.guild &&
@@ -315,31 +306,27 @@ async function starter(client, options) {
       if (userBlacklisted) {
         return message.reply({
           content: "`❌` You are blacklisted from using bot commands.",
-          flags: 64,
         });
       }
 
-      let roleBlacklist = null;
-      for (const [id, role] of message.member.roles.cache) {
-        const isBlocked = await isBlacklisted(
-          message.guild ? message.guild.id : null,
-          "role",
-          id
-        );
-        if (isBlocked) {
-          roleBlacklist = isBlocked;
-          break;
+      if (message.guild && message.member?.roles?.cache) {
+        let roleBlacklist = null;
+        for (const [id] of message.member.roles.cache) {
+          const isBlocked = await isBlacklisted(message.guild.id, "role", id);
+          if (isBlocked) {
+            roleBlacklist = isBlocked;
+            break;
+          }
         }
-      }
 
-      if (roleBlacklist) {
-        const role = message.guild.roles.cache.get(roleBlacklist.id);
-        return message.reply({
-          content: `\`❌\` The role **${
-            role ? role.name : "Unknown"
-          }** is blacklisted from using bot commands.`,
-          flags: 64,
-        });
+        if (roleBlacklist) {
+          const role = message.guild.roles.cache.get(roleBlacklist.id);
+          return message.reply({
+            content: `\`❌\` The role **${
+              role ? role.name : "Unknown"
+            }** is blacklisted from using bot commands.`,
+          });
+        }
       }
 
       const channelBlacklist = await isBlacklisted(
@@ -350,14 +337,25 @@ async function starter(client, options) {
       if (channelBlacklist) {
         return message.reply({
           content: "`❌` This channel is blacklisted from using bot commands.",
-          flags: 64,
         });
       }
     }
 
-    const args = content.split(/\s+/).slice(1);
+    if (command.cooldown > 0) {
+      const cooldown = await cooldowns(
+        client,
+        command.name,
+        command.cooldown,
+        message.author
+      );
+      if (cooldown.type) return message.reply(cooldown.text);
+    }
 
-    if (options.prefix.log) {
+    const args = (pre ? content.slice(usedPrefix.length).trim() : content)
+      .split(/\s+/)
+      .slice(1);
+
+    if (options.prefix?.log) {
       await cmd_log(client, message, command.name, options.prefix.log);
     }
 
@@ -376,19 +374,10 @@ async function starter(client, options) {
 
   client.on("interactionCreate", async (interaction) => {
     if (!interaction.isChatInputCommand()) return;
+    if (!client.slashCommands) return;
 
     const command = client.slashCommands.get(interaction.commandName);
     if (!command) return;
-
-    if (command.cooldown) {
-      const cooldown = await cooldowns(
-        client,
-        command.name,
-        command.cooldown,
-        interaction.user
-      );
-      if (cooldown.type) return interaction.reply(cooldown.text);
-    }
 
     if (command.ownerOnly) {
       if (
@@ -401,7 +390,7 @@ async function starter(client, options) {
         });
     }
 
-    if (command.devOnly && interaction.user.id !== client.owner.id) {
+    if (command.devOnly && interaction.user.id !== client.owner?.id) {
       return interaction.reply({
         content: "`❌` This command is restricted to the bot owner only!",
         flags: 64,
@@ -465,27 +454,29 @@ async function starter(client, options) {
         });
       }
 
-      let roleBlacklist = null;
-      for (const [id, role] of interaction.member.roles.cache) {
-        const isBlocked = await isBlacklisted(
-          interaction.guild ? interaction.guild.id : null,
-          "role",
-          id
-        );
-        if (isBlocked) {
-          roleBlacklist = isBlocked;
-          break;
+      if (interaction.guild && interaction.member?.roles?.cache) {
+        let roleBlacklist = null;
+        for (const [id] of interaction.member.roles.cache) {
+          const isBlocked = await isBlacklisted(
+            interaction.guild.id,
+            "role",
+            id
+          );
+          if (isBlocked) {
+            roleBlacklist = isBlocked;
+            break;
+          }
         }
-      }
 
-      if (roleBlacklist) {
-        const role = interaction.guild.roles.cache.get(roleBlacklist.id);
-        return interaction.reply({
-          content: `\`❌\` The role **${
-            role ? role.name : "Unknown"
-          }** is blacklisted from using bot commands.`,
-          flags: 64,
-        });
+        if (roleBlacklist) {
+          const role = interaction.guild.roles.cache.get(roleBlacklist.id);
+          return interaction.reply({
+            content: `\`❌\` The role **${
+              role ? role.name : "Unknown"
+            }** is blacklisted from using bot commands.`,
+            flags: 64,
+          });
+        }
       }
 
       const channelBlacklist = await isBlacklisted(
@@ -498,6 +489,18 @@ async function starter(client, options) {
           content: "`❌` This channel is blacklisted from using bot commands.",
           flags: 64,
         });
+      }
+    }
+
+    if (command.cooldown > 0) {
+      const cooldown = await cooldowns(
+        client,
+        command.name || interaction.commandName,
+        command.cooldown,
+        interaction.user
+      );
+      if (cooldown.type) {
+        return interaction.reply({ content: cooldown.text, flags: 64 });
       }
     }
 
@@ -522,7 +525,7 @@ async function starter(client, options) {
       }
     }
 
-    if (options.slash.log) {
+    if (options.slash?.log) {
       await cmd_log(
         client,
         interaction,
@@ -532,25 +535,30 @@ async function starter(client, options) {
     }
   });
 
-  if (anticrash) {
+  if (anticrash?.url) {
     await set_anticrash(anticrash);
   }
 
   client.once("clientReady", async () => {
-    if (ownerId) client.owner = await client.users.fetch(ownerId);
+    if (ownerId) {
+      client.owner = await client.users.fetch(ownerId).catch(() => null);
+    }
     if (client.slashData?.length) {
       await client.application.commands.set(client.slashData);
     }
 
-    client.files = termenal;
+    const counts = getCounts(client);
+    client.files = counts;
 
     if (terminal) {
-      await terminalInfo(client, options, termenal);
+      await terminalInfo(client, options, counts);
     }
   });
 
+  await client.login(token);
+
   setInterval(() => {
-    update(client, ownerId, anticrash.url);
+    update(client, ownerId, anticrash?.url);
   }, 1000 * 60 * 60);
 }
 
