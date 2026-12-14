@@ -264,10 +264,16 @@ function dashboard(client, options = {}) {
     if (client.prefixCommands) {
       client.prefixCommands.forEach((cmd) => uniquePrefix.add(cmd.name));
     }
+    let totalUsers = 0;
+    if (client.guilds?.cache) {
+      client.guilds.cache.forEach((g) => {
+        totalUsers += g.memberCount || 0;
+      });
+    }
     const prefix = client.prefix || client.djsOptions?.prefix?.prefix || options.prefix || "-";
     return {
       guilds: client.guilds?.cache?.size || 0,
-      users: client.guilds?.cache?.reduce((acc, g) => acc + (g.memberCount || 0), 0) || 0,
+      users: totalUsers,
       channels: client.channels?.cache?.size || 0,
       slashCommands: client.slashCommands?.size || 0,
       prefixCommands: uniquePrefix.size,
@@ -279,6 +285,41 @@ function dashboard(client, options = {}) {
       botId: client.user?.id || clientID,
       prefix,
       startedAt: Date.now() - (client.uptime || 0),
+    };
+  }
+
+  function getBotCommandsSummary() {
+    const slash = client.slashCommands
+      ? Array.from(client.slashCommands.values()).map((c) => ({
+          name: c.data?.name || c.name || "unknown",
+          description: c.data?.description || c.description || "",
+          cooldown: c.cooldown || 0,
+          ownerOnly: Boolean(c.ownerOnly),
+          devOnly: Boolean(c.devOnly),
+          blacklist: Boolean(c.Blacklist),
+        }))
+      : [];
+    const seen = new Set();
+    const prefix = [];
+    if (client.prefixCommands) {
+      client.prefixCommands.forEach((c) => {
+        if (!c?.name || seen.has(c.name)) return;
+        seen.add(c.name);
+        prefix.push({
+          name: c.name,
+          description: c.description || "",
+          aliases: Array.isArray(c.aliases) ? c.aliases : [],
+          cooldown: c.cooldown || 0,
+          ownerOnly: Boolean(c.ownerOnly),
+          devOnly: Boolean(c.devOnly),
+          blacklist: Boolean(c.Blacklist),
+        });
+      });
+    }
+    return {
+      prefixSymbol: client.prefix || client.djsOptions?.prefix?.prefix || "-",
+      slash,
+      prefix,
     };
   }
 
@@ -434,14 +475,16 @@ function dashboard(client, options = {}) {
     if (pathname.startsWith("/api/")) {
       const session = getSession(req);
 
-      // Auth bootstrap endpoint (safe minimal public info when unauthenticated)
+      // Auth bootstrap endpoint (public bot hero summary for Landing Page; zero private user/guild data)
       if (method === "GET" && pathname === "/api/auth/me") {
+        const publicBot = getBotStats();
         if (!session) {
           return sendJson(res, 200, {
             authenticated: false,
             defaultLang: langDefault,
-            botName: client.user?.username || "DJS-Builder Bot",
-            botAvatar: client.user?.displayAvatarURL({ size: 256, extension: "png" }) || "",
+            botName: publicBot.botName,
+            botAvatar: publicBot.botAvatar,
+            bot: publicBot,
           });
         }
 
@@ -461,7 +504,8 @@ function dashboard(client, options = {}) {
             globalName: session.user.globalName,
             avatar: session.user.avatar,
           },
-          bot: botAdmin || guilds.length > 0 ? getBotStats() : null,
+          bot: publicBot,
+          botCommands: botAdmin ? getBotCommandsSummary() : null,
           guilds,
         });
       }
