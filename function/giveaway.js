@@ -1,7 +1,8 @@
 const mongoose = require("mongoose");
-const { Schema, model } = mongoose;
+const { Schema, model, models } = mongoose;
 const { EmbedBuilder } = require("discord.js");
 const { CreateRow } = require("../function/function");
+
 const giveawaySchema = new Schema({
   ended: { type: Boolean, default: false },
   guildId: { type: String, required: true },
@@ -11,9 +12,9 @@ const giveawaySchema = new Schema({
   endEmbed: { type: Object, required: true },
   winnerCount: { type: Number, default: 1 },
   prize: { type: String, required: true },
-  winners: Array,
+  winners: { type: Array, default: [] },
   paused: { type: Boolean, default: false },
-  pausedTime: Array,
+  pausedTime: { type: Array, default: [] },
   endTime: { type: String, required: true },
   endType: String,
   reaction: {
@@ -22,20 +23,34 @@ const giveawaySchema = new Schema({
     default: "reaction",
   },
   requiredRoles: { type: [String], default: [] },
-
   users: { type: [String], default: [] },
 });
 
-const giveaway = model("giveaway", giveawaySchema);
+giveawaySchema.index({ messageId: 1 });
+giveawaySchema.index({ guildId: 1, ended: 1, paused: 1 });
+
+const giveaway = models.giveaway || model("giveaway", giveawaySchema);
+
+const activeCheckIntervals = new WeakMap();
+
+async function fetchGiveawayMessage(client, g) {
+  const guild = client.guilds.cache.get(g.guildId);
+  if (!guild) return { error: "❌ Guild not found" };
+  const channel = guild.channels.cache.get(g.channelId);
+  if (!channel) return { error: "❌ No Channel found" };
+  const message = await channel.messages.fetch(g.messageId).catch(() => null);
+  if (!message) return { error: "❌ No Message found" };
+  return { guild, channel, message };
+}
 
 ////////////////////////////////* Start Giveaway 🎬
 
 async function Gstart({
   context,
-  endTime: endTime,
+  endTime,
   winers: winnerCount,
-  channelId: channelId,
-  prize: prize,
+  channelId,
+  prize,
   embed: {
     custom: Scustom = false,
     title: Stitle = false,
@@ -53,21 +68,20 @@ async function Gstart({
     thumbnail: Ethumbnail = false,
   } = {},
   reaction: {
-    type: type = false,
-    emoji: emoji = false,
-    label: label = false,
-    style: style = false,
-    id: id = false,
-  },
-  requirements: { requiredRoles: requiredRoles = [] } = {},
+    type = false,
+    emoji = false,
+    label = false,
+    style = false,
+    id = false,
+  } = {},
+  requirements: { requiredRoles = [] } = {},
 }) {
   if (!winnerCount) winnerCount = 1;
   if (!endTime) return { error: "End time is required." };
   if (!channelId) return { error: "Channel ID is required." };
   if (!context) return { error: "Context is required." };
   if (!prize) return { error: "Prize is required." };
-
-  if (type === "reaction" && !emoji) return { error: "Emoji is not required." };
+  if (type === "reaction" && !emoji) return { error: "Emoji is required for reaction giveaways." };
 
   let row = [];
   if (type === "button") {
@@ -84,7 +98,6 @@ async function Gstart({
   }
 
   let embed;
-
   if (Scustom) {
     embed = Scustom;
   } else {
@@ -104,17 +117,17 @@ async function Gstart({
       .join(", ")}`;
   }
 
+  const hosterObj = context.user ? context.user : context.author;
+
   embed.addFields({
     name: "🎉 Giveaway",
     value: `- Prize: ${prize}\n- Winner(s) : ${winnerCount}\n- Time : <t:${Math.floor(
-      endTime / 1000
-    )}:R>\n- Hosted By : ${
-      context.user ? context.user : context.author
-    }${requirementsText}`,
+      Number(endTime) / 1000,
+    )}:R>\n- Hosted By : ${hosterObj}${requirementsText}`,
     inline: true,
   });
 
-  const channel = await context.guild.channels.cache.get(channelId);
+  const channel = context.guild?.channels.cache.get(channelId);
   if (!channel) return { error: "❌ No Channel found" };
 
   try {
@@ -124,7 +137,6 @@ async function Gstart({
     });
 
     let end_embed;
-
     if (Ecustom) {
       end_embed = new EmbedBuilder(Ecustom);
     } else {
@@ -140,114 +152,139 @@ async function Gstart({
     end_embed.addFields({
       name: "🎉 Giveaway",
       value: `- Prize: ${prize}\n- Winner(s): ${winnerCount}\n- Time : <t:${Math.floor(
-        endTime / 1000
-      )}:R>\n- Hosted By : ${context.user ? context.user : context.author}`,
+        Number(endTime) / 1000,
+      )}:R>\n- Hosted By : ${hosterObj}`,
       inline: true,
     });
 
     await giveaway.create({
       guildId: context.guild.id,
-      channelId: channelId,
+      channelId,
       messageId: message.id,
-      hoster: context.user ? context.user.id : context.author.id,
-      endTime: endTime,
-      prize: prize,
-      endType: false,
+      hoster: hosterObj.id,
+      endTime: String(endTime),
+      prize,
+      endType: "",
       paused: false,
       pausedTime: [],
       winners: [],
-      winnerCount: winnerCount,
+      winnerCount,
       ended: false,
-      reaction: type,
+      reaction: type || "reaction",
       endEmbed: end_embed.toJSON(),
       users: [],
-      requiredRoles: requiredRoles,
+      requiredRoles,
     });
 
-    if (type === "reaction") message.react(emoji);
+    if (type === "reaction" && emoji) await message.react(emoji).catch(() => {});
+    return { success: true, messageId: message.id };
   } catch (e) {
-    console.log(e);
+    console.error("❌ Gstart error:", e);
+    return { error: e.message };
   }
 }
 
 ////////////////////////////////? Giveaway Check 📆
 
-async function Gcheck(client) {
-  const check = async () => {
-    // Skip if MongoDB is not connected (prevents buffering timeout errors)
-    if (mongoose.connection.readyState !== 1) return;
+async function runGiveawayCheckOnce(client) {
+  if (mongoose.connection.readyState !== 1) return;
 
-    try {
-      const giveaways = await giveaway.find({ ended: false, paused: false });
-      for (let g of giveaways) {
-        if (Date.now() >= g.endTime) {
-          await giveaway_end(client, g);
-        }
+  try {
+    const giveaways = await giveaway.find({ ended: false, paused: false });
+    const now = Date.now();
+    for (const g of giveaways) {
+      if (now >= Number(g.endTime)) {
+        await giveaway_end(client, g);
       }
-    } catch (e) {
-      // Silently ignore buffering/connection errors to prevent console spam
-      if (e.name === 'MongooseError' || e.name === 'MongoServerError' || e.name === 'MongoNetworkError') return;
-      console.error('❌ Giveaway check error:', e);
     }
-  };
-
-  check();
-  setInterval(check, 10 * 1000);
+  } catch (e) {
+    if (
+      e.name === "MongooseError" ||
+      e.name === "MongoServerError" ||
+      e.name === "MongoNetworkError"
+    )
+      return;
+    console.error("❌ Giveaway check error:", e);
+  }
 }
 
-//////////////////////////////////* Giveaway Pick Winners 🎛️
+async function Gcheck(client) {
+  await runGiveawayCheckOnce(client);
+
+  if (!activeCheckIntervals.has(client)) {
+    const timer = setInterval(() => runGiveawayCheckOnce(client), 10 * 1000);
+    if (typeof timer.unref === "function") timer.unref();
+    activeCheckIntervals.set(client, timer);
+  }
+}
+
+//////////////////////////////////* Giveaway Pick Winners (Fisher-Yates) 🎛️
 
 function pickWinners(arr, count) {
-  const shuffled = [...arr].sort(() => Math.random() - 0.5);
-  return shuffled.slice(0, count);
+  const pool = [...new Set(arr)];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, Math.max(1, Number(count) || 1));
 }
 
 //////////////////////////////////! Giveaway End 📆
 
 async function giveaway_end(client, g, type) {
-  const guild = await client.guilds.cache.get(g.guildId);
-  const channel = await guild.channels.cache.get(g.channelId);
-  if (!channel) return { error: "❌ No Channel found" };
-  const message = await channel.messages.fetch(g.messageId);
-  if (!message) return { error: "❌ No Message found" };
+  const found = await fetchGiveawayMessage(client, g);
+  if (found.error) {
+    // Mark orphaned giveaway as ended so it doesn't loop forever
+    await giveaway.findOneAndUpdate(
+      { messageId: g.messageId },
+      { ended: true, endType: "Orphaned" },
+    );
+    return found;
+  }
+  const { message } = found;
 
   try {
     let users_id = [];
     if (g.reaction === "reaction") {
       const reaction = message.reactions.cache.first();
-      const users = await reaction.users.fetch();
-      users_id = users.filter((u) => !u.bot).map((u) => u.id);
+      if (reaction) {
+        const users = await reaction.users.fetch();
+        users_id = users.filter((u) => !u.bot).map((u) => u.id);
+      }
     } else {
-      users_id = g.users;
+      users_id = g.users || [];
     }
 
     if (!users_id.length) {
-      await message.reply("❌ No Users found for this giveaway.");
+      await message.reply("❌ No Users found for this giveaway.").catch(() => {});
       await giveaway.findOneAndUpdate(
         { messageId: message.id },
-        { ended: true }
+        { ended: true, endType: type || "Time End" },
       );
       return;
     }
 
     const winners = pickWinners(users_id, g.winnerCount);
 
-    await message.edit({
-      embeds: [g.endEmbed],
-      components: [],
-    });
-    await message.reply({
-      content: `🎉 **Giveaway Ended!**\n> Winner(s):\n- <@${winners
-        .map((u) => `${u}`)
-        .join(">, <@")}>`,
-    });
+    await message
+      .edit({
+        embeds: [g.endEmbed],
+        components: [],
+      })
+      .catch(() => {});
+
+    await message
+      .reply({
+        content: `🎉 **Giveaway Ended!**\n> Winner(s):\n- <@${winners.join(">, <@")}>`,
+      })
+      .catch(() => {});
 
     await giveaway.findOneAndUpdate(
       { messageId: message.id },
-      { ended: true, winners: winners, endType: type ? type : "Time End" }
+      { ended: true, winners, endType: type || "Time End" },
     );
   } catch (e) {
-    console.log(e);
+    console.error("❌ giveaway_end error:", e);
   }
 }
 
@@ -257,145 +294,141 @@ async function Greroll(client, messageId) {
   const g = await giveaway.findOne({ messageId });
   if (!g) return { error: "❌ Giveaway Data Not Found" };
 
-  const guild = await client.guilds.cache.get(g.guildId);
-  const channel = await guild.channels.cache.get(g.channelId);
-  if (!channel) return { error: "❌ No Channel found" };
-  const message = await channel.messages.fetch(g.messageId);
-  if (!message) return { error: "❌ No Message found" };
+  const found = await fetchGiveawayMessage(client, g);
+  if (found.error) return found;
+  const { message } = found;
 
   try {
     let users_id = [];
     if (g.reaction === "reaction") {
       const reaction = message.reactions.cache.first();
-      const users = await reaction.users.fetch();
-      users_id = users.filter((u) => !u.bot).map((u) => u.id);
+      if (reaction) {
+        const users = await reaction.users.fetch();
+        users_id = users.filter((u) => !u.bot).map((u) => u.id);
+      }
     } else {
-      users_id = g.users;
+      users_id = g.users || [];
     }
 
     if (!users_id.length) {
-      await message.reply("❌ No Users found for this giveaway.");
-      return giveaway.findOneAndUpdate(
-        { messageId: message.id },
-        { ended: true }
-      );
+      await message.reply("❌ No Users found for this giveaway.").catch(() => {});
+      await giveaway.findOneAndUpdate({ messageId: message.id }, { ended: true });
+      return { error: "❌ No Users found" };
     }
 
     const winners = pickWinners(users_id, g.winnerCount);
 
     await message.reply({
-      content: `🔄️ **Giveaway Reroll!**\n> Winner(s):\n- <@${winners
-        .map((u) => `${u}`)
-        .join(">, <@")}>`,
+      content: `🔄️ **Giveaway Reroll!**\n> Winner(s):\n- <@${winners.join(">, <@")}>`,
     });
 
-    let new_endType;
-    if (!g.endType.includes("Reroll")) {
-      new_endType = g.endType + "Reroll: 1 time(s)";
-    } else {
-      const times = g.endType.split(":")[1];
-      new_endType =
-        g.endType.split(":")[0] + ": " + (Number(times) + 1) + " time(s)";
-    }
+    const prevEndType = String(g.endType || "Time End");
+    const match = prevEndType.match(/Reroll:\s*(\d+)\s*time\(s\)/i);
+    const nextCount = match ? Number(match[1]) + 1 : 1;
+    const baseEndType = prevEndType.replace(/\s*\|\s*Reroll:.*$/i, "").replace(/Reroll:.*$/i, "").trim() || "Time End";
+    const new_endType = `${baseEndType} | Reroll: ${nextCount} time(s)`;
 
     await giveaway.findOneAndUpdate(
-      { messageId: messageId },
-      { winners: winners, endType: new_endType }
+      { messageId },
+      { winners, endType: new_endType },
     );
+    return { success: true, winners };
   } catch (e) {
-    console.log(e);
+    console.error("❌ Greroll error:", e);
+    return { error: e.message };
   }
 }
 
-//////////////////////////////////? Giveaway LIST 📜
+////////////////////////////////? Giveaway LIST 📜
 
-async function Glist(type) {
-  let giveaways;
-  if (type === "ended") giveaways = await giveaway.find({ ended: true });
-  if (type === "active")
-    giveaways = await giveaway.find({ ended: false, paused: false });
-  if (type === "paused") giveaways = await giveaway.find({ paused: true });
-  if (type === "all") giveaways = await giveaway.find();
+async function Glist(type = "all", guildId = null) {
+  const filter = {};
+  if (guildId) filter.guildId = guildId;
+  if (type === "ended") filter.ended = true;
+  else if (type === "active") {
+    filter.ended = false;
+    filter.paused = false;
+  } else if (type === "paused") filter.paused = true;
 
-  const list = giveaways.map((g) => {
-    return {
-      prize: g.prize,
-      messageId: g.messageId,
-      guildId: g.guildId,
-      channelId: g.channelId,
-      hoster: g.hoster,
-      ended: g.ended,
-      endTime: g.endTime,
-      paused: g.paused,
-      pausedTime: g.pausedTime,
-      endType: g.endType,
-      winners: g.winners,
-      winnerCount: g.winnerCount,
-      endEmbed: g.endEmbed,
-    };
-  });
+  const giveaways = await giveaway.find(filter).sort({ endTime: -1 });
 
-  return list;
+  return giveaways.map((g) => ({
+    prize: g.prize,
+    messageId: g.messageId,
+    guildId: g.guildId,
+    channelId: g.channelId,
+    hoster: g.hoster,
+    ended: g.ended,
+    endTime: g.endTime,
+    paused: g.paused,
+    pausedTime: g.pausedTime,
+    endType: g.endType,
+    winners: g.winners,
+    winnerCount: g.winnerCount,
+    endEmbed: g.endEmbed,
+  }));
 }
 
-//////////////////////////////////* Giveaway Pause ⏸️
+////////////////////////////////* Giveaway Pause ⏸️
 
 async function Gpause(client, messageId) {
   const g = await giveaway.findOne({ messageId });
   if (!g) return { error: "❌ Giveaway Data Not Found" };
-
   if (g.paused === true) return { error: "❌ Giveaway Already Paused" };
   if (g.ended === true) return { error: "❌ Giveaway Already Ended" };
 
-  const guild = await client.guilds.cache.get(g.guildId);
-  const channel = await guild.channels.cache.get(g.channelId);
-  if (!channel) return { error: "❌ No Channel found" };
-  const message = await channel.messages.fetch(g.messageId);
-  if (!message) return { error: "❌ No Message found" };
+  const found = await fetchGiveawayMessage(client, g);
+  if (found.error) return found;
+  const { message } = found;
 
-  message.embeds[0].data.fields.find(
-    (f) => f.name === "🎉 Giveaway"
-  ).value = `- Winner(s): ${g.winnerCount}\n- Time : Pause ⏸️\n- Hosted By : <@${g.hoster}>`;
+  const embed0 = message.embeds?.[0];
+  if (embed0?.data?.fields) {
+    const field = embed0.data.fields.find((f) => f.name === "🎉 Giveaway");
+    if (field) {
+      field.value = `- Prize: ${g.prize}\n- Winner(s): ${g.winnerCount}\n- Time : Paused ⏸️\n- Hosted By : <@${g.hoster}>`;
+      await message.edit({ embeds: [embed0] }).catch(() => {});
+    }
+  }
 
-  await message.edit({ embeds: [message.embeds[0]] });
+  const remaining = Math.max(0, Number(g.endTime) - Date.now());
   await giveaway.findOneAndUpdate(
-    { messageId: messageId },
-    { $push: { pausedTime: g.endTime - Date.now() }, paused: true }
+    { messageId },
+    { $push: { pausedTime: remaining }, paused: true },
   );
+  return { success: true };
 }
 
-//////////////////////////////////* Giveaway Resume ▶️
+////////////////////////////////* Giveaway Resume ▶️
 
 async function Gresume(client, messageId) {
   const g = await giveaway.findOne({ messageId });
   if (!g) return { error: "❌ Giveaway Data Not Found" };
-
-  if (g.paused === false) return { error: "❌ Giveaway Already Paused" };
+  if (g.paused === false) return { error: "❌ Giveaway Is Not Paused" };
   if (g.ended === true) return { error: "❌ Giveaway Already Ended" };
 
-  const guild = await client.guilds.cache.get(g.guildId);
-  const channel = await guild.channels.cache.get(g.channelId);
-  if (!channel) return { error: "❌ No Channel found" };
-  const message = await channel.messages.fetch(g.messageId);
-  if (!message) return { error: "❌ No Message found" };
+  const found = await fetchGiveawayMessage(client, g);
+  if (found.error) return found;
+  const { message } = found;
 
-  const time = Date.now() + g.pausedTime[g.pausedTime.length - 1];
+  const lastRemaining = Number(g.pausedTime?.[g.pausedTime.length - 1]) || 0;
+  const time = Date.now() + Math.max(0, lastRemaining);
 
-  message.embeds[0].data.fields.find(
-    (f) => f.name === "🎉 Giveaway"
-  ).value = `- Winner(s): ${g.winnerCount}\n- Time : <t:${Math.floor(
-    time / 1000
-  )}:R>\n- Hosted By : <@${g.hoster}>`;
-
-  await message.edit({ embeds: [message.embeds[0]] });
+  const embed0 = message.embeds?.[0];
+  if (embed0?.data?.fields) {
+    const field = embed0.data.fields.find((f) => f.name === "🎉 Giveaway");
+    if (field) {
+      field.value = `- Prize: ${g.prize}\n- Winner(s): ${g.winnerCount}\n- Time : <t:${Math.floor(
+        time / 1000,
+      )}:R>\n- Hosted By : <@${g.hoster}>`;
+      await message.edit({ embeds: [embed0] }).catch(() => {});
+    }
+  }
 
   await giveaway.findOneAndUpdate(
-    { messageId: messageId },
-    {
-      paused: false,
-      endTime: time,
-    }
+    { messageId },
+    { paused: false, endTime: String(time) },
   );
+  return { success: true };
 }
 
 //////////////////////////////////////! Giveaway Delete 🗑
@@ -404,23 +437,18 @@ async function Gdelete(messageId) {
   const g = await giveaway.findOne({ messageId });
   if (!g) return { error: "❌ Giveaway Data Not Found" };
 
-  await giveaway.findOneAndDelete({ messageId: messageId });
-
-  return {
-    delete: true,
-    data: g,
-  };
+  await giveaway.findOneAndDelete({ messageId });
+  return { delete: true, data: g };
 }
 
 ////////////////////////////////////* Giveaway Add User
+
 async function GaddUser(messageId, userId, guild) {
   const g = await giveaway.findOne({ messageId });
   if (!g) return { error: "❌ Giveaway Data Not Found" };
-
   if (g.ended) return { error: "❌ Giveaway Already Ended" };
 
-  const all_users = g.users || [];
-  if (all_users.includes(userId)) return { error: "❌ User Already Joined" };
+  if (g.users?.includes(userId)) return { error: "❌ User Already Joined" };
 
   if (g.requiredRoles && g.requiredRoles.length > 0) {
     if (!guild) return { error: "❌ Guild object is required to check roles." };
@@ -428,7 +456,7 @@ async function GaddUser(messageId, userId, guild) {
     if (!member) return { error: "❌ Member not found in guild." };
 
     const hasRole = g.requiredRoles.some((roleId) =>
-      member.roles.cache.has(roleId)
+      member.roles.cache.has(roleId),
     );
     if (!hasRole) {
       return {
@@ -439,25 +467,25 @@ async function GaddUser(messageId, userId, guild) {
     }
   }
 
-  if (!all_users.includes(userId)) {
-    all_users.push(userId);
-    await giveaway.findOneAndUpdate({ messageId }, { users: all_users });
-  }
+  await giveaway.findOneAndUpdate(
+    { messageId },
+    { $addToSet: { users: userId } },
+  );
+  return { success: true };
 }
 
 ////////////////////////////////////! Giveaway Remove User
+
 async function GremoveUser(messageId, userId) {
   const g = await giveaway.findOne({ messageId });
   if (!g) return { error: "❌ Giveaway Data Not Found" };
+  if (!g.users?.includes(userId)) return { error: "❌ User Not Joined" };
 
-  const all_users = g.users || [];
-
-  if (!all_users.includes(userId)) return { error: "❌ User Not Joined" };
-
-  const index = all_users.indexOf(userId);
-  if (index !== -1) all_users.splice(index, 1);
-
-  await giveaway.findOneAndUpdate({ messageId }, { users: all_users });
+  await giveaway.findOneAndUpdate(
+    { messageId },
+    { $pull: { users: userId } },
+  );
+  return { success: true };
 }
 
 ////////////////////////////////////* Giveaway Add Time
@@ -465,31 +493,30 @@ async function GremoveUser(messageId, userId) {
 async function GaddTime(messageId, client, time) {
   const g = await giveaway.findOne({ messageId });
   if (!g) return { error: "❌ Giveaway Data Not Found" };
-
   if (g.paused === true) return { error: "❌ Giveaway Already Paused" };
   if (g.ended === true) return { error: "❌ Giveaway Already Ended" };
-
-  const guild = await client.guilds.cache.get(g.guildId);
-  const channel = await guild.channels.cache.get(g.channelId);
-  if (!channel) return { error: "❌ No Channel found" };
-  const message = await channel.messages.fetch(g.messageId);
-  if (!message) return { error: "❌ No Message found" };
   if (typeof time !== "number" || time <= 0)
     return { error: "❌ Invalid time provided" };
-  const finel_time = Number(g.endTime) + Number(time);
 
-  message.embeds[0].data.fields.find(
-    (f) => f.name === "🎉 Giveaway"
-  ).value = `- Winner(s): ${g.winnerCount}\n- Time : <t:${Math.floor(
-    finel_time / 1000
-  )}:R>\n- Hosted By : <@${g.hoster}>`;
+  const found = await fetchGiveawayMessage(client, g);
+  if (found.error) return found;
+  const { message } = found;
 
-  await message.edit({ embeds: [message.embeds[0]] });
+  const finalTime = Number(g.endTime) + Number(time);
 
-  await giveaway.findOneAndUpdate(
-    { messageId: messageId },
-    { endTime: finel_time }
-  );
+  const embed0 = message.embeds?.[0];
+  if (embed0?.data?.fields) {
+    const field = embed0.data.fields.find((f) => f.name === "🎉 Giveaway");
+    if (field) {
+      field.value = `- Prize: ${g.prize}\n- Winner(s): ${g.winnerCount}\n- Time : <t:${Math.floor(
+        finalTime / 1000,
+      )}:R>\n- Hosted By : <@${g.hoster}>`;
+      await message.edit({ embeds: [embed0] }).catch(() => {});
+    }
+  }
+
+  await giveaway.findOneAndUpdate({ messageId }, { endTime: String(finalTime) });
+  return { success: true };
 }
 
 ////////////////////////////////////! Giveaway Remove Time
@@ -497,31 +524,30 @@ async function GaddTime(messageId, client, time) {
 async function GremoveTime(messageId, client, time) {
   const g = await giveaway.findOne({ messageId });
   if (!g) return { error: "❌ Giveaway Data Not Found" };
-
   if (g.paused === true) return { error: "❌ Giveaway Already Paused" };
   if (g.ended === true) return { error: "❌ Giveaway Already Ended" };
-
-  const guild = await client.guilds.cache.get(g.guildId);
-  const channel = await guild.channels.cache.get(g.channelId);
-  if (!channel) return { error: "❌ No Channel found" };
-  const message = await channel.messages.fetch(g.messageId);
-  if (!message) return { error: "❌ No Message found" };
   if (typeof time !== "number" || time <= 0)
     return { error: "❌ Invalid time provided" };
-  const finel_time = Number(g.endTime) - Number(time);
 
-  message.embeds[0].data.fields.find(
-    (f) => f.name === "🎉 Giveaway"
-  ).value = `- Winner(s): ${g.winnerCount}\n- Time : <t:${Math.floor(
-    finel_time / 1000
-  )}:R>\n- Hosted By : <@${g.hoster}>`;
+  const found = await fetchGiveawayMessage(client, g);
+  if (found.error) return found;
+  const { message } = found;
 
-  await message.edit({ embeds: [message.embeds[0]] });
+  const finalTime = Math.max(Date.now(), Number(g.endTime) - Number(time));
 
-  await giveaway.findOneAndUpdate(
-    { messageId: messageId },
-    { endTime: finel_time }
-  );
+  const embed0 = message.embeds?.[0];
+  if (embed0?.data?.fields) {
+    const field = embed0.data.fields.find((f) => f.name === "🎉 Giveaway");
+    if (field) {
+      field.value = `- Prize: ${g.prize}\n- Winner(s): ${g.winnerCount}\n- Time : <t:${Math.floor(
+        finalTime / 1000,
+      )}:R>\n- Hosted By : <@${g.hoster}>`;
+      await message.edit({ embeds: [embed0] }).catch(() => {});
+    }
+  }
+
+  await giveaway.findOneAndUpdate({ messageId }, { endTime: String(finalTime) });
+  return { success: true };
 }
 
 ////////////////////////////////////? Giveaway Data
@@ -536,6 +562,7 @@ module.exports = {
   giveaway,
   Gstart,
   Gcheck,
+  runGiveawayCheckOnce,
   Greroll,
   Glist,
   Gpause,

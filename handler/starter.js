@@ -3,10 +3,47 @@ const {
   readFile,
   cooldowns,
   terminalInfo,
+  data_conecter,
   set_anticrash,
   cmd_log,
   update,
 } = require("./helper");
+
+const _lazyCache = new Map();
+function lazyRequire(modulePath, featureName) {
+  if (_lazyCache.has(modulePath)) return _lazyCache.get(modulePath);
+  try {
+    const mod = require(modulePath);
+    _lazyCache.set(modulePath, mod);
+    return mod;
+  } catch (err) {
+    if (err.code === "MODULE_NOT_FOUND" && /mongoose/i.test(err.message)) {
+      throw new Error(
+        `[djs-builder] "${featureName}" requires "mongoose". Install it with: npm install mongoose`,
+      );
+    }
+    throw err;
+  }
+}
+
+async function checkCommandBlacklist(guild, userId, memberRolesCache, channelId) {
+  const bl = lazyRequire("../function/blacklist", "Blacklist");
+  const guildId = guild ? guild.id : null;
+  const roleIds = memberRolesCache ? Array.from(memberRolesCache.keys()) : [];
+
+  if (typeof bl.checkMemberBlacklist === "function") {
+    return await bl.checkMemberBlacklist(guildId, userId, roleIds, channelId);
+  }
+
+  const userBlocked = await bl.isBlacklisted(guildId, "user", userId);
+  if (userBlocked) return userBlocked;
+  for (const rId of roleIds) {
+    const rBlocked = await bl.isBlacklisted(guildId, "role", rId);
+    if (rBlocked) return rBlocked;
+  }
+  const chBlocked = await bl.isBlacklisted(guildId, "channel", channelId);
+  return chBlocked || null;
+}
 function getCounts(client) {
   if (!client.djsCounts) {
     client.djsCounts = { prefix: 0, slash: 0, events: 0 };
@@ -206,10 +243,11 @@ async function starter(client, options) {
       updatePresence(activities[index]);
 
       if (activities.length > 1) {
-        setInterval(() => {
+        const statusTimer = setInterval(() => {
           index = (index + 1) % activities.length;
           updatePresence(activities[index]);
         }, time);
+        if (typeof statusTimer.unref === "function") statusTimer.unref();
       }
     }
   });
@@ -298,46 +336,29 @@ async function starter(client, options) {
     }
 
     if (command.Blacklist) {
-      const userBlacklisted = await isBlacklisted(
-        message.guild ? message.guild.id : null,
-        "user",
-        message.author.id
+      const blocked = await checkCommandBlacklist(
+        message.guild,
+        message.author.id,
+        message.member?.roles?.cache,
+        message.channel.id,
       );
-      if (userBlacklisted) {
-        return message.reply({
-          content: "`❌` You are blacklisted from using bot commands.",
-        });
-      }
-
-      if (message.guild && message.member?.roles?.cache) {
-        let roleBlacklist = null;
-        for (const [id] of message.member.roles.cache) {
-          const isBlocked = await isBlacklisted(message.guild.id, "role", id);
-          if (isBlocked) {
-            roleBlacklist = isBlocked;
-            break;
-          }
-        }
-
-        if (roleBlacklist) {
-          const role = message.guild.roles.cache.get(roleBlacklist.id);
+      if (blocked) {
+        if (blocked.type === "user") {
           return message.reply({
-            content: `\`❌\` The role **${
-              role ? role.name : "Unknown"
-            }** is blacklisted from using bot commands.`,
+            content: "`❌` You are blacklisted from using bot commands.",
           });
         }
-      }
-
-      const channelBlacklist = await isBlacklisted(
-        message.guild ? message.guild.id : null,
-        "channel",
-        message.channel.id
-      );
-      if (channelBlacklist) {
-        return message.reply({
-          content: "`❌` This channel is blacklisted from using bot commands.",
-        });
+        if (blocked.type === "role") {
+          const role = message.guild?.roles.cache.get(blocked.id);
+          return message.reply({
+            content: `\`❌\` The role **${role ? role.name : "Unknown"}** is blacklisted from using bot commands.`,
+          });
+        }
+        if (blocked.type === "channel") {
+          return message.reply({
+            content: "`❌` This channel is blacklisted from using bot commands.",
+          });
+        }
       }
     }
 
@@ -356,7 +377,7 @@ async function starter(client, options) {
       .slice(1);
 
     if (options.prefix?.log) {
-      await cmd_log(client, message, command.name, options.prefix.log);
+      cmd_log(client, message, command.name, options.prefix.log).catch(() => {});
     }
 
     try {
@@ -442,53 +463,32 @@ async function starter(client, options) {
     }
 
     if (command.Blacklist) {
-      const userBlacklisted = await isBlacklisted(
-        interaction.guild ? interaction.guild.id : null,
-        "user",
-        interaction.user.id
+      const blocked = await checkCommandBlacklist(
+        interaction.guild,
+        interaction.user.id,
+        interaction.member?.roles?.cache,
+        interaction.channel?.id,
       );
-      if (userBlacklisted) {
-        return interaction.reply({
-          content: "`❌` You are blacklisted from using bot commands.",
-          flags: 64,
-        });
-      }
-
-      if (interaction.guild && interaction.member?.roles?.cache) {
-        let roleBlacklist = null;
-        for (const [id] of interaction.member.roles.cache) {
-          const isBlocked = await isBlacklisted(
-            interaction.guild.id,
-            "role",
-            id
-          );
-          if (isBlocked) {
-            roleBlacklist = isBlocked;
-            break;
-          }
-        }
-
-        if (roleBlacklist) {
-          const role = interaction.guild.roles.cache.get(roleBlacklist.id);
+      if (blocked) {
+        if (blocked.type === "user") {
           return interaction.reply({
-            content: `\`❌\` The role **${
-              role ? role.name : "Unknown"
-            }** is blacklisted from using bot commands.`,
+            content: "`❌` You are blacklisted from using bot commands.",
             flags: 64,
           });
         }
-      }
-
-      const channelBlacklist = await isBlacklisted(
-        interaction.guild ? interaction.guild.id : null,
-        "channel",
-        interaction.channel.id
-      );
-      if (channelBlacklist) {
-        return interaction.reply({
-          content: "`❌` This channel is blacklisted from using bot commands.",
-          flags: 64,
-        });
+        if (blocked.type === "role") {
+          const role = interaction.guild?.roles.cache.get(blocked.id);
+          return interaction.reply({
+            content: `\`❌\` The role **${role ? role.name : "Unknown"}** is blacklisted from using bot commands.`,
+            flags: 64,
+          });
+        }
+        if (blocked.type === "channel") {
+          return interaction.reply({
+            content: "`❌` This channel is blacklisted from using bot commands.",
+            flags: 64,
+          });
+        }
       }
     }
 
@@ -526,12 +526,12 @@ async function starter(client, options) {
     }
 
     if (options.slash?.log) {
-      await cmd_log(
+      cmd_log(
         client,
         interaction,
         interaction.commandName,
         options.slash.log
-      );
+      ).catch(() => {});
     }
   });
 
@@ -539,119 +539,140 @@ async function starter(client, options) {
     await set_anticrash(anticrash);
   }
 
+  let dbConnected = false;
+  if (options.database?.url) {
+    dbConnected = await data_conecter(options.database);
+  }
+
+  if (options.prefix?.prefix) {
+    client.prefix = options.prefix.prefix;
+  }
+
   client.once("clientReady", async () => {
     if (ownerId) {
       client.owner = await client.users.fetch(ownerId).catch(() => null);
     }
     if (client.slashData?.length) {
-      await client.application.commands.set(client.slashData);
+      try {
+        await client.application.commands.set(client.slashData);
+      } catch (err) {
+        console.error("❌ Failed to register slash commands:", err.message || err);
+      }
     }
 
     const counts = getCounts(client);
     client.files = counts;
 
+    let dashboardStarted = false;
+    if (options.dashboard) {
+      try {
+        const { dashboard } = lazyRequire("../function/dash", "dashboard");
+        await dashboard(client, options.dashboard);
+        dashboardStarted = true;
+      } catch (err) {
+        console.error("❌ Failed to start dashboard:", err.message || err);
+      }
+    }
+
     if (terminal) {
-      await terminalInfo(client, options, counts);
+      await terminalInfo(client, options, counts, {
+        dbConnected,
+        dashboardStarted,
+      });
     }
   });
 
   await client.login(token);
 
-  setInterval(() => {
+  const updateTimer = setInterval(() => {
     update(client, ownerId, anticrash?.url);
   }, 1000 * 60 * 60);
+  if (typeof updateTimer.unref === "function") updateTimer.unref();
 }
 
-const { Wait, CreateBar, CreateRow, GetUser , CreateModal, CreateComponents } = require("../function/function");
-const { 
-  Level, 
-  levelGuild, 
-  addXP, 
-  UserLevel, 
-  leaderboard,
-  getUserRank,
-  resetUser,
-  resetGuild,
-  xpNeeded,
-  calculateLevel,
-  getLevelInfo,
-  getGuildConfig,
-  updateGuildConfig,
-  deleteGuildConfig,
-  clearConfigCache,
-  setLevel
- } = require("../function/level");
-const { log , Log , getLogConfigData} = require("../function/log");
-const { dashboard } = require("../function/dash");
-
 const {
-  Blacklist,
-  isBlacklisted,
-  addToBlacklist,
-  removeFromBlacklist,
-  getBlacklist,
-} = require("../function/blacklist");
-const {
-  giveaway,
-  Gstart,
-  Gcheck,
-  Greroll,
-  Glist,
-  Gpause,
-  Gresume,
-  Gdelete,
-  GaddUser,
-  GremoveUser,
-  GaddTime,
-  GremoveTime,
-  Gdata,
-} = require("../function/giveaway");
+  Wait,
+  CreateBar,
+  CreateRow,
+  GetUser,
+  CreateModal,
+  CreateComponents,
+} = require("../function/function");
 
-module.exports = {
-  Level, 
-  levelGuild, 
-  addXP, 
-  UserLevel, 
-  leaderboard,
-  getUserRank,
-  resetUser,
-  resetGuild,
-  xpNeeded,
-  calculateLevel,
-  getLevelInfo,
-  getGuildConfig,
-  updateGuildConfig,
-  deleteGuildConfig,
-  clearConfigCache,
-  setLevel,
-  giveaway,
+const exportsObj = {
   starter,
-  dashboard,
   reload,
-  log,
-  Log,
-  getLogConfigData,
   Wait,
   CreateBar,
   CreateRow,
   CreateModal,
   CreateComponents,
   GetUser,
-  Gstart,
-  Gcheck,
-  Greroll,
-  Glist,
-  Gpause,
-  Gresume,
-  Gdelete,
-  GaddUser,
-  GremoveUser,
-  GaddTime,
-  GremoveTime,
-  Gdata,
-  Blacklist,
-  isBlacklisted,
-  addToBlacklist,
-  removeFromBlacklist,
-  getBlacklist,
 };
+
+function defineLazyExports(target, modulePath, featureName, keys) {
+  for (const key of keys) {
+    Object.defineProperty(target, key, {
+      enumerable: true,
+      configurable: true,
+      get() {
+        const mod = lazyRequire(modulePath, featureName);
+        return mod[key];
+      },
+    });
+  }
+}
+
+defineLazyExports(exportsObj, "../function/level", "Level System", [
+  "Level",
+  "levelGuild",
+  "addXP",
+  "UserLevel",
+  "leaderboard",
+  "getUserRank",
+  "resetUser",
+  "resetGuild",
+  "xpNeeded",
+  "calculateLevel",
+  "getLevelInfo",
+  "getGuildConfig",
+  "updateGuildConfig",
+  "deleteGuildConfig",
+  "clearConfigCache",
+  "setLevel",
+]);
+
+defineLazyExports(exportsObj, "../function/log", "Log System", [
+  "log",
+  "Log",
+  "getLogConfigData",
+]);
+
+defineLazyExports(exportsObj, "../function/dash", "Dashboard", ["dashboard"]);
+
+defineLazyExports(exportsObj, "../function/blacklist", "Blacklist System", [
+  "Blacklist",
+  "isBlacklisted",
+  "addToBlacklist",
+  "removeFromBlacklist",
+  "getBlacklist",
+  "checkMemberBlacklist",
+]);
+
+defineLazyExports(exportsObj, "../function/giveaway", "Giveaway System", [
+  "giveaway",
+  "Gstart",
+  "Gcheck",
+  "Greroll",
+  "Glist",
+  "Gpause",
+  "Gresume",
+  "Gdelete",
+  "GaddUser",
+  "GremoveUser",
+  "GaddTime",
+  "GremoveTime",
+  "Gdata",
+]);
+
+module.exports = exportsObj;

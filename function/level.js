@@ -1,9 +1,9 @@
-const { Schema, model } = require("mongoose");
+const { Schema, model, models } = require("mongoose");
 
-////////////////////////////////! � User Level Schema
+////////////////////////////////! 👤 User Level Schema
 const levelSchema = new Schema({
-  userId: String,
-  guildId: String,
+  userId: { type: String, required: true },
+  guildId: { type: String, required: true },
   text: { type: Number, default: 0 },
   voice: { type: Number, default: 0 },
   totalXP: { type: Number, default: 0 },
@@ -11,15 +11,23 @@ const levelSchema = new Schema({
   lastMessageTimestamp: { type: Date, default: null },
 });
 
+levelSchema.index({ guildId: 1, userId: 1 }, { unique: true });
+levelSchema.index({ guildId: 1, totalXP: -1 });
+levelSchema.index({ guildId: 1, text: -1 });
+levelSchema.index({ guildId: 1, voice: -1 });
+
 ////////////////////////////////! ⚙️ Leveling Sub-Schema
-const levelingSchema = new Schema({
-  type: { type: String, default: "line" },
-  amount: { type: Number, default: 100 },
-  a: { type: Number, default: 5 },
-  b: { type: Number, default: 50 },
-  c: { type: Number, default: 100 },
-  customLevels: { type: Object, default: {} },
-}, { _id: false });
+const levelingSchema = new Schema(
+  {
+    type: { type: String, default: "line" },
+    amount: { type: Number, default: 100 },
+    a: { type: Number, default: 5 },
+    b: { type: Number, default: 50 },
+    c: { type: Number, default: 100 },
+    customLevels: { type: Object, default: {} },
+  },
+  { _id: false },
+);
 
 ////////////////////////////////! ⚙️ Guild Config Schema
 const guildSchema = new Schema({
@@ -30,16 +38,25 @@ const guildSchema = new Schema({
   maxXP: { type: Number, default: 8 },
   xpMultiplier: { type: Number, default: 1 },
   maxLevel: { type: Number, default: null },
-  cooldown: { type: Number, default: 0 }, 
+  cooldown: { type: Number, default: 0 },
   roleReward: { type: Object, default: {} },
   blacklistedChannels: { type: Array, default: [] },
   disabled: { type: Boolean, default: false },
-  leveling: { type: levelingSchema, default: () => ({ type: "line", amount: 100, a: 5, b: 50, c: 100, customLevels: {} }) },
-
+  leveling: {
+    type: levelingSchema,
+    default: () => ({
+      type: "line",
+      amount: 100,
+      a: 5,
+      b: 50,
+      c: 100,
+      customLevels: {},
+    }),
+  },
 });
 
-const Level = model("Level", levelSchema);
-const levelGuild = model("levelGuild", guildSchema);
+const Level = models.Level || model("Level", levelSchema);
+const levelGuild = models.levelGuild || model("levelGuild", guildSchema);
 
 ////////////////////////////////! 🗃️ Cache System
 const configCache = new Map();
@@ -63,90 +80,118 @@ async function getCachedConfig(guildId) {
 
 ////////////////////////////////! 🧮 Calculate XP needed for level
 function xpNeeded(level, config = {}) {
-  const leveling = config.leveling || { type: "line", amount: 100 };
+  const safeLevel = Math.max(0, Math.floor(Number(level) || 0));
+  const leveling = config?.leveling || { type: "line", amount: 100 };
   const type = leveling.type || "line";
 
-  if (leveling.customLevels && leveling.customLevels[level]) {
-    return leveling.customLevels[level];
+  if (
+    leveling.customLevels &&
+    Number(leveling.customLevels[safeLevel]) > 0
+  ) {
+    return Math.floor(Number(leveling.customLevels[safeLevel]));
   }
 
+  let needed;
   switch (type) {
-    case "exponential":
-      return Math.floor(leveling.amount * Math.pow(2, level));
-    case "balanced":
-      const a = leveling.a || 5;
-      const b = leveling.b || 50;
-      const c = leveling.c || 100;
-      return Math.floor(a * Math.pow(level, 2) + b * level + c);
-    case "custom":
-      return leveling.customLevels?.[level] || level * 1000;
+    case "exponential": {
+      const base = Math.max(1, Number(leveling.amount) || 100);
+      needed = Math.floor(base * Math.pow(2, Math.min(safeLevel, 40)));
+      break;
+    }
+    case "balanced": {
+      const a = Number(leveling.a) || 5;
+      const b = Number(leveling.b) || 50;
+      const c = Number(leveling.c) || 100;
+      needed = Math.floor(a * Math.pow(safeLevel, 2) + b * safeLevel + c);
+      break;
+    }
+    case "custom": {
+      const customVal = Number(leveling.customLevels?.[safeLevel]);
+      needed = customVal > 0 ? Math.floor(customVal) : (safeLevel + 1) * 1000;
+      break;
+    }
     case "line":
-    default:
-      return (level + 1) * (leveling.amount || 100);
+    default: {
+      const amt = Math.max(1, Number(leveling.amount) || 100);
+      needed = (safeLevel + 1) * amt;
+      break;
+    }
   }
+
+  return Math.max(1, needed);
 }
 
 function calculateLevel(totalXP, config = {}) {
+  const safeXP = Math.max(0, Number(totalXP) || 0);
   let level = 0;
-  const maxLevel = config.maxLevel || null;
-  
-  while (totalXP >= xpNeeded(level, config)) {
+  const maxLevel = Number(config?.maxLevel) > 0 ? Math.floor(Number(config.maxLevel)) : null;
+  const HARD_CAP = maxLevel ? Math.min(maxLevel, 10000) : 10000;
+
+  while (level < HARD_CAP) {
+    const req = xpNeeded(level, config);
+    if (!Number.isFinite(req) || req <= 0 || safeXP < req) break;
     level++;
-    if (maxLevel && level >= maxLevel) {
-      return maxLevel;
-    }
   }
-  return level;
+  return maxLevel ? Math.min(level, maxLevel) : level;
 }
 
 function randomXP(min, max) {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
+  const low = Math.min(min, max);
+  const high = Math.max(min, max);
+  return Math.floor(Math.random() * (high - low + 1)) + low;
 }
 
 ////////////////////////////////* 🎮 Main setLevel Function
 
 async function setLevel(client, guilds, callbacks = {}) {
-  client.levelGuilds = new Set(guilds.map(g => g.id));
-  client.levelDashboardGuilds = new Set(guilds.filter(g => g.Dashboard === true).map(g => g.id));
+  client.levelGuilds = new Set(guilds.map((g) => g.id));
+  client.levelDashboardGuilds = new Set(
+    guilds.filter((g) => g.Dashboard === true).map((g) => g.id),
+  );
 
   for (const guild of guilds) {
     const trueGuild = client.guilds.cache.get(guild.id);
     if (!trueGuild) continue;
-  
+
     const existingConfig = await levelGuild.findOne({ guildId: guild.id });
-    
     const { id, Dashboard, ...guildConfig } = guild;
-    
+
     if (!existingConfig) {
-      const newConfig = new levelGuild({ guildId: id, initialized: true, ...guildConfig });
-      await newConfig.save();
+      const newConfig = await levelGuild.findOneAndUpdate(
+        { guildId: id },
+        { $set: { guildId: id, initialized: true, ...guildConfig } },
+        { upsert: true, new: true },
+      );
       configCache.set(id, newConfig);
-    } else {
-      if (guild.Dashboard) {
-        await levelGuild.findOneAndUpdate(
-          { guildId: id }, 
-          { initialized: true }, 
-          { new: true }
-        );
-      } else {
-        await levelGuild.findOneAndDelete({ guildId: id });
-        const newConfig = new levelGuild({ guildId: id, initialized: true, ...guildConfig });
-        await newConfig.save();
-      }
+    } else if (Dashboard) {
+      await levelGuild.findOneAndUpdate(
+        { guildId: id },
+        { $set: { initialized: true } },
+        { new: true },
+      );
       clearConfigCache(id);
+    } else {
+      const updated = await levelGuild.findOneAndUpdate(
+        { guildId: id },
+        { $set: { guildId: id, initialized: true, ...guildConfig } },
+        { upsert: true, new: true },
+      );
+      configCache.set(id, updated);
     }
   }
 
-  client.on("messageCreate", async (msg) => {
-    if (msg.author.bot || !msg.guild) return;
-    
+  if (client.__djsLevelListener) {
+    client.removeListener("messageCreate", client.__djsLevelListener);
+  }
 
+  const onMessage = async (msg) => {
+    if (msg.author.bot || !msg.guild) return;
     if (!client.levelGuilds || !client.levelGuilds.has(msg.guild.id)) return;
-    
+
     const guildConfig = await getCachedConfig(msg.guild.id);
     if (!guildConfig) return;
 
-    const guildOptions = guilds.find(g => g.id === msg.guild.id) || {};
+    const guildOptions = guilds.find((g) => g.id === msg.guild.id) || {};
 
     const result = await addXP(msg.author.id, msg.guild.id, {
       ...guildOptions,
@@ -158,36 +203,53 @@ async function setLevel(client, guilds, callbacks = {}) {
     if (result.disabled || result.blacklisted || result.onCooldown) return;
 
     if (callbacks.onXP) {
-      try { await callbacks.onXP(msg, result); } catch (e) { console.error("setLevel onXP error:", e); }
+      try {
+        await callbacks.onXP(msg, result);
+      } catch (e) {
+        console.error("setLevel onXP error:", e);
+      }
     }
 
     if (result.leveledUp && callbacks.onLevelUp) {
-      try { await callbacks.onLevelUp(msg, result); } catch (e) { console.error("setLevel onLevelUp error:", e); }
+      try {
+        await callbacks.onLevelUp(msg, result);
+      } catch (e) {
+        console.error("setLevel onLevelUp error:", e);
+      }
     }
 
     if (result.newRole?.length > 0 && callbacks.onRoleReward) {
       for (const role of result.newRole) {
-        try { await callbacks.onRoleReward(msg, result, role); } catch (e) { console.error("setLevel onRoleReward error:", e); }
+        try {
+          await callbacks.onRoleReward(msg, result, role);
+        } catch (e) {
+          console.error("setLevel onRoleReward error:", e);
+        }
       }
     }
-  });
+  };
 
-
+  client.__djsLevelListener = onMessage;
+  client.on("messageCreate", onMessage);
 }
 
 ////////////////////////////////! 🎮 Main addXP Function
 
-
 async function addXP(userId, guildId, options = {}) {
   ////////////////////////////////! 🗃️ Get config from Dashboard or options
-  let config = options.Dashboard 
-    ? await getCachedConfig(guildId) || {}
+  const config = options.Dashboard
+    ? (await getCachedConfig(guildId)) || {}
     : options;
-
 
   ////////////////////////////////! ❌ Check if disabled
   if (config.disabled) {
-    return { disabled: true, newLevel: 0, oldLevel: 0, totalXP: 0, leveledUp: false };
+    return {
+      disabled: true,
+      newLevel: 0,
+      oldLevel: 0,
+      totalXP: 0,
+      leveledUp: false,
+    };
   }
 
   let data = await Level.findOne({ userId, guildId });
@@ -198,10 +260,13 @@ async function addXP(userId, guildId, options = {}) {
   const oldLevel = data.level || 0;
   let leveledUp = false;
   let roleRewardAdded = false;
-  let newRole = [];
+  const newRole = [];
 
   ////////////////////////////////! 🚫 Blacklist check
-  if (options.channelId && config.blacklistedChannels?.includes(options.channelId)) {
+  if (
+    options.channelId &&
+    config.blacklistedChannels?.includes(options.channelId)
+  ) {
     return {
       newLevel: data.level,
       oldLevel,
@@ -211,10 +276,9 @@ async function addXP(userId, guildId, options = {}) {
     };
   }
 
-
   ////////////////////////////////! ⏱️ Cooldown check
   const cooldownDuration = config.cooldown ?? options.cooldown ?? 0;
-  
+
   if (cooldownDuration > 0) {
     const now = new Date();
     if (data.lastMessageTimestamp) {
@@ -237,10 +301,11 @@ async function addXP(userId, guildId, options = {}) {
   let xpToAdd =
     options.amount_add ??
     randomXP(config.minXP || 5, config.maxXP || 12);
-  
+
   xpToAdd = Math.floor(xpToAdd * (config.xpMultiplier || 1));
 
-  data[options.xpType || "text"] += xpToAdd;
+  const xpField = options.xpType === "voice" ? "voice" : "text";
+  data[xpField] += xpToAdd;
   data.totalXP += xpToAdd;
 
   ////////////////////////////////! 🎯 Level boost
@@ -264,20 +329,22 @@ async function addXP(userId, guildId, options = {}) {
 
   ////////////////////////////////! ✅ Calculate correct level
   const newCalculatedLevel = calculateLevel(data.totalXP, config);
-  
+
   if (newCalculatedLevel > data.level) {
+    const previousLevel = data.level;
     if (config.roleReward) {
       const rewardLevels = Object.keys(config.roleReward)
         .map(Number)
-        .filter(lvl => lvl === newCalculatedLevel)
-        .sort((a, b) => b - a); 
-      
-      if (rewardLevels.length > 0) {
-        const highestRewardLevel = rewardLevels[0];
-        newRole.push({
-          level: highestRewardLevel,
-          roleId: config.roleReward[highestRewardLevel]
-        });
+        .filter((lvl) => Number.isFinite(lvl) && lvl > previousLevel && lvl <= newCalculatedLevel)
+        .sort((a, b) => a - b);
+
+      for (const lvl of rewardLevels) {
+        if (config.roleReward[lvl]) {
+          newRole.push({
+            level: lvl,
+            roleId: config.roleReward[lvl],
+          });
+        }
       }
     }
     data.level = newCalculatedLevel;
@@ -298,14 +365,16 @@ async function addXP(userId, guildId, options = {}) {
     }
   }
 
+  const nextXP = xpNeeded(data.level, config);
+
   return {
     newLevel: data.level,
     oldLevel,
     totalXP: data.totalXP,
     leveledUp,
     xpAdded: xpToAdd,
-    xpForNextLevel: xpNeeded(data.level, config),
-    remainingXP: xpNeeded(data.level, config) - data.totalXP,
+    xpForNextLevel: nextXP,
+    remainingXP: Math.max(0, nextXP - data.totalXP),
     roleRewardAdded,
     newRole,
     multiplierUsed: config.xpMultiplier || 1,
@@ -326,18 +395,27 @@ async function UserLevel(userId, guildId) {
 
 ////////////////////////////////! 🏆 Leaderboard
 async function leaderboard(guildId, type = "totalXP", limit = 10) {
+  const allowedFields = new Set(["totalXP", "text", "voice", "level"]);
+  const sortField = allowedFields.has(type) ? type : "totalXP";
   return await Level.find({ guildId })
-    .sort({ [type]: -1 })
-    .limit(limit);
+    .sort({ [sortField]: -1 })
+    .limit(Math.max(1, Math.min(Number(limit) || 10, 500)));
 }
 
-////////////////////////////////! 🏅 Get user rank
+////////////////////////////////! 🏅 Get user rank (O(log N) via index + countDocuments)
 async function getUserRank(userId, guildId, type = "totalXP") {
-  const allUsers = await Level.find({ guildId }).sort({ [type]: -1 });
-  const rank = allUsers.findIndex(u => u.userId === userId) + 1;
-  return rank || null;
-}
+  const allowedFields = new Set(["totalXP", "text", "voice", "level"]);
+  const sortField = allowedFields.has(type) ? type : "totalXP";
 
+  const user = await Level.findOne({ userId, guildId }).lean();
+  if (!user) return null;
+
+  const higherCount = await Level.countDocuments({
+    guildId,
+    [sortField]: { $gt: user[sortField] || 0 },
+  });
+  return higherCount + 1;
+}
 
 ////////////////////////////////! 🗑️ Delete user data
 async function resetUser(userId, guildId) {
@@ -351,11 +429,13 @@ async function resetGuild(guildId) {
 
 ////////////////////////////////! 📋 Get level info
 function getLevelInfo(level, config = {}) {
+  const cur = xpNeeded(level, config);
+  const next = xpNeeded(level + 1, config);
   return {
     level,
-    xpNeeded: xpNeeded(level, config),
-    xpForNext: xpNeeded(level + 1, config),
-    xpDifference: xpNeeded(level + 1, config) - xpNeeded(level, config),
+    xpNeeded: cur,
+    xpForNext: next,
+    xpDifference: next - cur,
   };
 }
 
@@ -368,10 +448,10 @@ async function getGuildConfig(guildId) {
 async function updateGuildConfig(guildId, updates) {
   const result = await levelGuild.findOneAndUpdate(
     { guildId },
-    { guildId, ...updates },
-    { upsert: true, new: true }
+    { $set: { guildId, ...updates } },
+    { upsert: true, new: true },
   );
-  
+
   clearConfigCache(guildId);
   return result;
 }
@@ -383,11 +463,11 @@ async function deleteGuildConfig(guildId) {
   return result;
 }
 
-module.exports = { 
-  Level, 
-  levelGuild, 
-  addXP, 
-  UserLevel, 
+module.exports = {
+  Level,
+  levelGuild,
+  addXP,
+  UserLevel,
   leaderboard,
   getUserRank,
   resetUser,
@@ -399,5 +479,5 @@ module.exports = {
   updateGuildConfig,
   deleteGuildConfig,
   clearConfigCache,
-  setLevel
+  setLevel,
 };

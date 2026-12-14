@@ -3,8 +3,6 @@ const Table = require("cli-table3");
 const chalk = require("chalk");
 const path = require("path");
 const fs = require("fs");
-const axios = require("axios");
-const { dashboard } = require("../function/dash");
 
 async function cooldowns(client, name, time, user) {
   const cooldownKey = `${name}_${user.id}`;
@@ -60,7 +58,7 @@ async function readFile(dir) {
   return final_file_data;
 }
 
-async function terminalInfo(client, options, data) {
+async function terminalInfo(client, options, data, runtimeState = {}) {
   const firstTable = new Table({
     head: [chalk.bold.blue("🧩 Info"), chalk.bold.green("📌 Value")],
     colWidths: [30, 50],
@@ -121,15 +119,15 @@ async function terminalInfo(client, options, data) {
   );
 
   if (options.database?.url) {
-    const result = await data_conecter(options.database);
-    if (result) {
+    if (runtimeState.dbConnected) {
       secondTable.push([chalk.cyan("Database"), rowColors[9]("Connected")]);
+    } else {
+      secondTable.push([chalk.cyan("Database"), chalk.red("Failed")]);
     }
   }
 
   let dashTable;
-  if (options.dashboard) {
-    await dashboard(client, options.dashboard);
+  if (options.dashboard && runtimeState.dashboardStarted) {
     const port = options.dashboard?.port || 3000;
     dashTable = new Table({
       head: [chalk.bold.cyan("🌐 Dashboard"), chalk.bold.green("📌 Value")],
@@ -140,7 +138,7 @@ async function terminalInfo(client, options, data) {
       [rowColors[0]("Status"), rowColors[0]("✅ Online")],
       [rowColors[1]("URL"), rowColors[1](`http://localhost:${port}`)],
       [rowColors[2]("Port"), rowColors[2](port)],
-      [rowColors[3]("Version"), rowColors[3]("v2.0.0")],
+      [rowColors[3]("Version"), rowColors[3]("v3.0.0 (Zero-Dep)")],
     );
   }
 
@@ -150,7 +148,7 @@ async function terminalInfo(client, options, data) {
   console.log(chalk.bold.blue("\n⚙️ Developer Settings:\n"));
   console.log(secondTable.toString());
 
-  if (options.dashboard) {
+  if (dashTable) {
     console.log(chalk.bold.cyan("\n🌐 Dashboard Information:\n"));
     console.log(dashTable.toString());
   }
@@ -158,7 +156,22 @@ async function terminalInfo(client, options, data) {
 
 async function data_conecter(options) {
   try {
-    const mongoose = require("mongoose");
+    let mongoose;
+    try {
+      mongoose = require("mongoose");
+    } catch {
+      console.error(
+        chalk.red(
+          '❌ [djs-builder] "mongoose" is not installed. Run: npm install mongoose',
+        ),
+      );
+      return false;
+    }
+
+    if (mongoose.connection.readyState === 1) {
+      return true;
+    }
+
     const connectOptions = {};
     if (options.dbName) {
       connectOptions.dbName = options.dbName;
@@ -166,16 +179,19 @@ async function data_conecter(options) {
     await mongoose.connect(options.url, connectOptions);
     return true;
   } catch (error) {
-    console.error("❌ Failed to connect to the database:", error);
+    console.error("❌ Failed to connect to the database:", error.message || error);
     return false;
   }
 }
 
 async function set_anticrash(data) {
-  const webhookURL = data.url,
-    id = data.mention_id;
+  const webhookURL = data?.url;
+  const id = data?.mention_id;
   if (!webhookURL)
     return console.log(chalk.red("❌ Webhook URL is not defined."));
+
+  if (process.__djsBuilderAnticrashRegistered) return;
+  process.__djsBuilderAnticrashRegistered = true;
 
   const crash = new WebhookClient({ url: webhookURL });
 
@@ -195,9 +211,17 @@ async function set_anticrash(data) {
   };
 
   const send = async (error, type = "info") => {
+    const raw =
+      error instanceof Error
+        ? error.stack || error.message
+        : typeof error === "object"
+          ? JSON.stringify(error, null, 2)
+          : String(error);
+    const truncated = raw.length > 3800 ? raw.slice(0, 3800) + "\n... (truncated)" : raw;
+
     const embed = new EmbedBuilder()
       .setTitle(types[type].title)
-      .setDescription(`\`\`\`\n${error}\n\`\`\``)
+      .setDescription(`\`\`\`\n${truncated}\n\`\`\``)
       .setColor(types[type].color)
       .setTimestamp();
 
@@ -206,17 +230,16 @@ async function set_anticrash(data) {
         content: id ? `<@${id}>` : "",
         embeds: [embed],
       });
-      console.log(error);
+      console.error(error);
     } catch (e) {
-      console.error(chalk.red("❌ Error sending message to webhook:"), e);
-      console.log(error);
+      console.error(chalk.red("❌ Error sending message to webhook:"), e.message || e);
+      console.error(error);
     }
   };
 
   process.on("unhandledRejection", (error) => send(error, "error"));
   process.on("uncaughtException", (error) => send(error, "error"));
   process.on("uncaughtExceptionMonitor", (error) => send(error, "error"));
-  process.on("unhandledRejectionMonitor", (error) => send(error, "error"));
   process.on("warning", (error) => send(error, "warn"));
 }
 
@@ -284,9 +307,13 @@ async function cmd_log(client, data, commandName, channelId) {
   }
 
   if (!isSlash && data.content) {
+    const safeContent =
+      data.content.length > 980
+        ? data.content.slice(0, 980) + "..."
+        : data.content;
     fields.push({
       name: "📝 Content:",
-      value: `- ${data.content}`,
+      value: `- ${safeContent}`,
     });
   }
 
@@ -323,10 +350,11 @@ async function update(client, id, webhookURL) {
   try {
     const { version, note: localNote } = require("../package.json");
 
-    const { data } = await axios.get(
-      `https://registry.npmjs.org/djs-builder/latest`,
-      { timeout: 10000 },
-    );
+    const response = await fetch("https://registry.npmjs.org/djs-builder/latest", {
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) return;
+    const data = await response.json();
     const new_version = data.version;
     const note = data.note || "";
 
@@ -374,6 +402,7 @@ module.exports = {
   cooldowns,
   readFile,
   terminalInfo,
+  data_conecter,
   set_anticrash,
   cmd_log,
   update,

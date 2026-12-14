@@ -1,10 +1,21 @@
 {
   "name": "djs-builder",
-  "version": "0.7.28",
-  "note": "🎉 Package Update v0.7.28!\n\n- 🛠️ Fixed anticrash/update crashes & improved error safety\n- ⚡ Better multi-bot support & event loading before login\n- 🔧 Fixed async order in CreateModal & CreateComponents + 8-digit hex colors\n- 🛡️ Safer cooldown, DM, and file loader handling\n\n- <:npm:1107014411375353968> Learn more on [NPM](https://www.npmjs.com/package/djs-builder)\n- <:Discord:906936109114753024> DISCORD SERVER : [LINK](https://discord.gg/myRzt9XCh2)",
-  "description": "🎉 Full-featured Discord.js utilities: CreateComponents, CreateModal, Dashboard, Logging & more! 🥏",
+  "version": "0.8.0",
+  "note": "🚀 Major Update v0.8.0!\n\n- ⚡ Zero-Dependency Dashboard (no Express/Passport/EJS!) + Brand New Bilingual AR/EN UI\n- 🛡️ Full Dashboard Security Hardening (Strict Admin-Only BigInt RBAC, CSRF, HttpOnly, Zero XSS)\n- 🪶 True Lazy Loading & Removed unused dependencies (lodash, axios, express, passport, ejs)\n- 🛠️ Fixed Level, Giveaway, Log, Blacklist & Multi-Bot bugs + MongoDB indexes\n\n- <:npm:1107014411375353968> Learn more on [NPM](https://www.npmjs.com/package/djs-builder)\n- <:Discord:906936109114753024> DISCORD SERVER : [LINK](https://discord.gg/myRzt9XCh2)",
+  "description": "🎉 Ultra-lightweight Discord.js v14 toolkit: Handler, Components v2, Modals, Zero-Dep Dashboard, Levels, Logging & Giveaways! 🥏",
   "main": "handler/starter.js",
   "types": "index.d.ts",
+  "files": [
+    "handler/",
+    "function/",
+    "dashboard/",
+    "index.d.ts",
+    "README.md",
+    "package.json"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "author": "Abdullah",
   "repository": {
     "type": "git",
@@ -19,21 +30,14 @@
     "djs-builder"
   ],
   "dependencies": {
-    "axios": "^1.14.0",
     "chalk": "^4.1.2",
     "cli-table3": "^0.6.5",
-    "discord-inviter": "^0.9.3",
-    "ejs": "^3.1.9",
-    "lodash": "^4.17.23"
+    "discord-inviter": "^0.9.3"
   },
   "peerDependencies": {
     "discord.js": "^14.0.0"
   },
   "optionalDependencies": {
-    "express": "^4.19.2",
-    "express-session": "^1.18.0",
-    "mongoose": "^8.18.0",
-    "passport": "^0.7.0",
-    "passport-discord": "^0.1.4"
+    "mongoose": "^8.18.0"
   }
 }
