@@ -10,8 +10,8 @@
   <img src="https://img.shields.io/badge/Dashboard-Zero--Dep%20%7C%20AR%2FEN-e91e63?style=for-the-badge" alt="Zero-Dep Dashboard" />
 </p>
 
-**Welcome to the ultimate, ultra-lightweight Discord.js v14 toolkit! 🥏**
-Build complete Discord bots faster with a unified command/event handler, Components v2 builders, modals, leveling, logging, giveaways, blacklist, and a **Zero-Dependency, Admin-Only Bilingual (AR/EN) Web Dashboard**.
+**Welcome to the ultimate Discord Bot Utilities package! 🥏**
+Boost your Discord bot development with ease, speed, and all-in-one features — powered by **True Lazy Loading** and a **Zero-Dependency Admin Dashboard**.
 
 [![Discord Banner](https://api.weblutions.com/discord/invite/myRzt9XCh2/)](https://discord.gg/myRzt9XCh2)
 
@@ -19,15 +19,15 @@ Build complete Discord bots faster with a unified command/event handler, Compone
 
 ## 📦 Installation & Requirements
 
-- **Node.js `>= 18.0.0`** and **`discord.js ^14.0.0`**
+- **Node.js `>= 18.0.0`** & **`discord.js ^14.0.0`**
 
 ```bash
 npm install djs-builder
 ```
 
-> 🪶 **True Lazy Loading:** `djs-builder` only loads optional modules when you actually use them!
-> - **Starter, UI Builders (`CreateRow`, `CreateBar`, `CreateModal`, `CreateComponents`, `Wait`, `GetUser`), Code-Mode Logging & Web Dashboard** require **ZERO** database or web framework packages!
-> - **MongoDB-backed systems** (Levels, Giveaways, Blacklist, Database Logging) only require installing `mongoose`:
+> 🪶 **True Lazy Loading:** Only install what you use!
+> - **Starter, UI Builders (`CreateRow`, `CreateBar`, `CreateModal`, `CreateComponents`, `Wait`, `GetUser`), Code-Mode Logging & Web Dashboard** need **ZERO** extra packages!
+> - **MongoDB-backed systems** (Levels, Giveaways, Blacklist, Database Logging) only need `mongoose`:
 >   ```bash
 >   npm install mongoose
 >   ```
@@ -36,35 +36,55 @@ npm install djs-builder
 
 ## 📑 Table of Contents
 
-1. 🎯 [Starter](#-starter) — One-line bot bootstrap (Commands, Events, Status, Anti-Crash, MongoDB & Dashboard)
-2. ⚙️ [UI Utilities & Functions](#%EF%B8%8F-ui-utilities--functions) — `CreateRow`, `CreateBar`, `CreateModal`, `CreateComponents`, `Wait`, `GetUser`
-3. 🏆 [Level System](#-level-system) — `setLevel`, XP curves, role rewards, leaderboards & O(log N) rank lookup
-4. 🛡️ [Logging System](#%EF%B8%8F-logging-system) — 21 server events (Code Mode or MongoDB Mode, Multi-Bot safe)
-5. 🎉 [Giveaway System](#-giveaway-system) — Reactions & buttons, pause/resume, fair Fisher-Yates draws & rerolls
-6. 🚫 [Blacklist System](#-blacklist-system) — Single-query user, role & channel blocking (Guild & Global)
-7. 🔄 [Hot Reloading](#-hot-reloading) — Reload commands & events without restarting
-8. ⚡ [Commands & Events Options](#-commands--events-options) — All supported Slash, Prefix & Event properties
-9. 🌐 [Dashboard (Zero-Dep & Bilingual AR/EN)](#-dashboard) — Cosmic admin-only web panel with `<1ms` response
-10. 💌 [Support](#-support) — Community & Discord Server
+1. 🎯 [Starter](#-starter) – Initialize your bot with commands, events, presence, anti-crash, DB & dashboard.
+2. ⚙️ [UI Utilities & Functions](#%EF%B8%8F-ui-utilities--functions) – `CreateRow`, `CreateBar`, `CreateModal`, `CreateComponents`, `Wait`, and `GetUser`.
+3. 🏆 [Level System](#-level-system) – Automatic XP, curves, role rewards, leaderboards & fast rank lookup.
+4. 🛡️ [Logging System](#%EF%B8%8F-logging-system) – Track 21 server events (Code Mode or MongoDB Mode).
+5. 🎉 [Giveaway System](#-giveaway-system) – Buttons & reactions, pause/resume, fair Fisher-Yates draws & rerolls.
+6. 🚫 [Blacklist System](#-blacklist-system) – Block users, roles & channels in one fast query.
+7. 🔄 [Hot Reloading](#-hot-reloading) – Reload commands & events without restarting your bot.
+8. ⚡ [Commands & Events Options](#-commands--events-options) – Easy setup with cooldowns, permissions & flags.
+9. 🌐 [Dashboard](#-dashboard) – Zero-Dependency, Admin-Only Bilingual (AR/EN) Web Control Panel.
+10. 💌 [Support](#-support) – Community & Discord Server.
 
 ---
 
 ## 🎯 STARTER
 
-The **`starter`** function initializes your entire Discord bot in one clean configuration object 🤖 — loading slash/prefix commands and events, connecting MongoDB, launching the web dashboard, rotating presence statuses, catching crashes, and checking for updates.
+The **`starter`** function is the ultimate initializer for your Discord bot 🤖. It handles logging in, loading commands/events, setting bot presence, anti-crash protection, MongoDB connection, web dashboard, command logging, and update checks.
 
-**Key Highlights:**
-- 🛠️ **One-line loader** for Slash Commands, Prefix Commands & Events (with nested folder support)
-- 💾 **Independent MongoDB & Dashboard startup** — works even when `terminal: false`
-- 🎭 **Multi-Status rotation** across all Discord activity types (including Twitch streaming)
-- ⚠️ **Multi-Bot safe Anti-Crash** webhook reporter with automatic error truncation
-- 📑 **Non-blocking Command Logger** for both Slash & Prefix commands
-- 🔼 **Automatic Update Checker** via built-in `fetch` (no `axios` dependency)
+**Features:**
+- **🛠️ One-line loader for both Slash & Prefix commands 🔩**
+- **📜 Comprehensive terminal info display (commands, events, bot stats) 📊**
+- **🧰 Event handler loader in one line 🎉**
+- **⚠️ Anti-crash system with automatic webhook reporting 📃**
+- **🔋 MongoDB connection support (works even when `terminal: false`) 📥**
+- **📑 Non-blocking command logger for both Slash and Prefix commands 🧭**
+- **💡 Supports custom prefixes per guild and cooldowns ⏳**
+- **🔼 Automatic update checker for `djs-builder` 📦**
 
-> 💡 **Tip:** Every block in `starterOptions` is optional — simply omit anything you don't need 🗑️.
+### ⚡ Fast Setup
+
+```js
+const { starter } = require("djs-builder");
+const { Client, GatewayIntentBits } = require("discord.js");
+
+const client = new Client({
+  intents: Object.keys(GatewayIntentBits).map((a) => GatewayIntentBits[a]), // 🔓 Enable all intents
+});
+
+starter(client, {
+  bot: { token: "YOUR_BOT_TOKEN", ownerId: "YOUR_USER_ID" }, // 🔑 Token + Bot owner ID
+  prefix: { path: "./src/commands/prefix", prefix: "-" }, // 🔤 Prefix commands folder
+  slash: { path: "./src/commands/slash" }, // ⚔️ Slash commands folder
+  events: { path: "./src/events" }, // 🧰 Events folder
+});
+```
+
+> 💡 **Tip:** Any option you don't want, just remove it 🗑️.
 
 <details>
-<summary>⚙️ Starter Usage & Full Example</summary>
+<summary><kbd><strong>🔽 CLICK TO EXPAND</strong></kbd> &nbsp;<strong>⚙️ Starter Full Configuration &amp; All Options</strong></summary>
 
 ```js
 const { starter } = require("djs-builder");
@@ -77,62 +97,62 @@ const client = new Client({
 const starterOptions = {
   bot: {
     token: "YOUR_BOT_TOKEN", // 🔑 Discord bot token
-    ownerId: "YOUR_USER_ID", // 👤 Bot owner ID (used for devOnly & Dashboard owner access)
+    ownerId: "YOUR_USER_ID", // 👤 Bot owner ID
   },
-  terminal: true, // 🖥️ Display formatted startup tables in console
+  terminal: true, // 🖥️ Show colorful bot info tables in terminal
 
   Status: {
     status: "online", // ✅ online | dnd | idle | invisible
-    activities: ["Playing with djs-builder", "Prefix: -"], // 🎮 Single string or rotating array
-    type: 0, // 🎭 0=Playing, 1=Streaming, 2=Listening, 3=Watching, 5=Competing
-    time: 60000, // ⏱️ Rotation interval in ms
-    // url: "https://twitch.tv/example", // Optional (required only when type === 1)
+    activities: ["Game 1", "Game 2"], // 🎮 Multiple rotating activities
+    type: 0, // 🎭 0=PLAYING, 1=STREAMING, 2=LISTENING, 3=WATCHING, 5=COMPETING
+    time: 60000, // ⏱️ Rotate activities every X ms
+    // url: "https://twitch.tv/example", // 🌐 Twitch URL (only when type === 1)
   },
 
   prefix: {
-    path: "./src/commands/prefix", // 📁 Folder containing prefix commands
+    path: "./src/commands/prefix", // 📁 Prefix commands directory
     prefix: "-", // 🔤 Default prefix
-    custom_prefix: { "GUILD_ID": "!" }, // Optional per-guild prefix overrides
-    log: "LOG_CHANNEL_ID", // Optional command usage log channel
+    custom_prefix: { GUILD_ID: "!" }, // 🏠 Optional per-guild prefix overrides
+    log: "LOG_CHANNEL_ID", // 📑 Optional command usage log channel
   },
 
   slash: {
-    path: "./src/commands/slash", // 📁 Folder containing slash commands
-    log: "LOG_CHANNEL_ID", // Optional command usage log channel
+    path: "./src/commands/slash", // 📁 Slash commands directory
+    log: "LOG_CHANNEL_ID", // 📑 Optional command usage log channel
   },
 
   events: {
-    path: "./src/events", // 📁 Folder containing event handlers
+    path: "./src/events", // 📁 Events directory
   },
 
   database: {
-    url: "mongodb+srv://user:pass@cluster.mongodb.net/", // 💾 MongoDB URI (works even with terminal: false)
-    dbName: "myBotDB", // Optional database name (default: "test")
+    url: "mongodb+srv://user:pass@cluster.mongodb.net/", // 💾 MongoDB connection URI
+    dbName: "yourDatabaseName", // 📁 Optional database name (default: "test")
   },
 
   anticrash: {
-    url: "https://discord.com/api/webhooks/...", // 🚨 Discord webhook URL for crash reports
-    mention_id: "YOUR_USER_ID", // Optional user ID to ping on crash
+    url: "https://discord.com/api/webhooks/...", // 🚨 Webhook URL for crash reports
+    mention_id: "YOUR_USER_ID", // 📣 Optional user ID to ping on crash
   },
 
-  // 🌐 Zero-Dependency Admin Dashboard (see full docs below)
+  // 🌐 Zero-Dependency Admin Dashboard (full docs in Dashboard section)
   dashboard: {
-    clientSecret: "YOUR_DISCORD_CLIENT_SECRET",
-    callbackURL: "http://localhost:3000/auth/discord/callback", // Optional
-    port: 3000, // Optional (default: 3000)
-    defaultLang: "ar", // Optional: "ar" or "en"
-    admins: ["EXTRA_ADMIN_USER_ID"], // Optional extra bot admins
+    clientSecret: "YOUR_DISCORD_CLIENT_SECRET", // 🔐 Discord Application Client Secret
+    callbackURL: "http://localhost:3000/auth/discord/callback", // 🔗 OAuth2 Redirect URL (Optional)
+    port: 3000, // 🌍 Dashboard port (Optional / default: 3000)
+    defaultLang: "ar", // 🌐 Default UI language: "ar" | "en" (Optional)
+    admins: ["EXTRA_ADMIN_USER_ID"], // 🛡️ Optional extra bot admins
   },
 };
 
 starter(client, starterOptions);
 ```
 
-### 📌 What `starter` Sets Up Automatically
-- **`client.files`** — Object with loaded counts: `{ prefix, slash, events }`.
-- **`client.owner`** — Fetched Discord `User` object for `ownerId`.
-- **`client.djsOptions`** — Stored config used by `reload()` and internal helpers.
-- **Anti-Crash Listeners** — Catches `unhandledRejection`, `uncaughtException`, `uncaughtExceptionMonitor`, and `warning` (deduplicated safely for multi-bot processes).
+### 📌 What `starter` Provides on `client`
+- **`client.files`** — Loaded counts: `{ prefix, slash, events }` 📊.
+- **`client.owner`** — Fetched `User` object for `ownerId` 👤.
+- **`client.djsOptions`** — Stored config used by `reload()` and internal helpers 🛠️.
+- **Anti-Crash** — Safely catches `unhandledRejection`, `uncaughtException`, `uncaughtExceptionMonitor`, and `warning` (deduplicated for multi-bot setups) 🛡️.
 
 </details>
 
@@ -140,39 +160,46 @@ starter(client, starterOptions);
 
 ## ⚙️ UI Utilities & Functions
 
-Clean, fast, zero-boilerplate builders on top of `discord.js` v14 — **no database required**.
+- **Easiest ✨** / **Fastest ⚡** / **Clear 🧵** — **Than raw discord.js**
 
 ```js
-const {
-  CreateRow,
-  CreateBar,
-  CreateModal,
-  CreateComponents,
-  Wait,
-  GetUser,
-} = require("djs-builder");
+const { CreateRow, CreateBar, CreateModal, CreateComponents, Wait, GetUser } = require("djs-builder");
 ```
 
-<details>
-<summary>🔵 CreateRow — Build Buttons & Select Menus in Seconds</summary>
+### ⚡ Fast Setup
 
-Create up to 5 rows of buttons or any Discord select menu (`string`, `user`, `role`, `channel`) from simple JS arrays/objects:
+```js
+const { CreateComponents } = require("djs-builder");
+
+const components = await CreateComponents(true, [
+  { type: "color", color: "#5865F2" }, // 🎨 Left accent bar color
+  { type: "text", content: "## 👋 Hello from DJS-Builder!" }, // 📝 Markdown text block
+  { type: "button", components: [[{ id: "hi", label: "Click Me", style: 1, emoji: "🔥" }]] }, // 🔘 Button row
+]);
+
+await channel.send({ components, flags: [32768] }); // ⚠️ flags: [32768] is required for Components v2
+```
+
+### 📚 Full Utilities Reference *(Click any item below to expand)*
+
+<details>
+<summary><kbd><strong>🔽 CLICK TO EXPAND</strong></kbd> &nbsp;<strong>🔵 CreateRow — Buttons &amp; Select Menus</strong></summary>
 
 ```js
 const { CreateRow } = require("djs-builder");
 
 const rows = CreateRow([
-  // Row 1: Buttons
+  // Row 1: Buttons (styles: 1=Primary, 2=Secondary, 3=Success, 4=Danger, 5=Link)
   [
     { id: "btn_ok", label: "Confirm", style: 3, emoji: "✅" },
     { id: "btn_cancel", label: "Cancel", style: 4, emoji: "❌" },
-    { label: "Website", style: 5, url: "https://npmjs.com/package/djs-builder" },
+    { label: "NPM", style: 5, url: "https://www.npmjs.com/package/djs-builder" },
   ],
-  // Row 2: String Select Menu
+  // Row 2: Select Menu ("string" | "user" | "role" | "channel")
   {
-    type: "string", // "string" | "user" | "role" | "channel"
+    type: "string",
     options: {
-      id: "pick_role",
+      id: "pick_opt",
       placeholder: "Choose an option...",
       min: 1,
       max: 1,
@@ -191,12 +218,10 @@ const rows = CreateRow([
 await interaction.reply({ content: "Pick an action:", components: rows });
 ```
 
-> **Styles:** `1` = Primary (Blurple) · `2` = Secondary (Gray) · `3` = Success (Green) · `4` = Danger (Red) · `5` = Link (`url` required, no `id`).
-
 </details>
 
 <details>
-<summary>🧾 CreateBar — Customizable Progress Bars</summary>
+<summary><kbd><strong>🔽 CLICK TO EXPAND</strong></kbd> &nbsp;<strong>🧾 CreateBar — Progress Bars</strong></summary>
 
 ```js
 const { CreateBar } = require("djs-builder");
@@ -206,26 +231,20 @@ CreateBar(75, 100);
 
 CreateBar(3, 5, { length: 10, fill: "🟩", empty: "⬜", showPercent: true });
 // => [🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜] 60%
-
-CreateBar(45, 100, { length: 12, fill: "━", empty: "─", left: "", right: "", showPercent: false });
-// => ━━━━━───────
 ```
 
 | Option | Type | Default | Description |
 | :--- | :--- | :---: | :--- |
 | `length` | `number` | `20` | Total bar segments |
-| `fill` | `string` | `"█"` | Filled segment character |
-| `empty` | `string` | `"░"` | Empty segment character |
-| `partialChar` | `string` | auto (`▒`/`▓`) | Character for partial progress |
+| `fill` / `empty` | `string` | `"█"` / `"░"` | Filled & empty characters |
+| `partialChar` | `string` | auto (`▒`/`▓`) | Partial segment character |
 | `left` / `right` | `string` | `"["` / `"]"` | Wrapper characters |
-| `showPercent` | `boolean` | `true` | Append percentage at the end |
+| `showPercent` | `boolean` | `true` | Append percentage label |
 
 </details>
 
 <details>
-<summary>🔳 CreateModal — Modern Modals (Text Inputs, Select Menus, File Uploads & Text)</summary>
-
-Supports Discord's latest modal components: `textInput`, `menu` (`string`, `user`, `role`, `channel`), `file` (File Upload), and `text` (Text Display):
+<summary><kbd><strong>🔽 CLICK TO EXPAND</strong></kbd> &nbsp;<strong>🔳 CreateModal — Text Inputs, Menus, File Uploads &amp; Text</strong></summary>
 
 ```js
 const { CreateModal } = require("djs-builder");
@@ -234,27 +253,12 @@ const modal = await CreateModal({
   id: "submit_report",
   title: "Submit Application",
   components: [
-    {
-      type: "text",
-      components: { content: "Please fill in the fields below carefully." },
-    },
+    { type: "text", components: { content: "Fill in the form below:" } },
     {
       type: "textInput",
       components: [
-        {
-          id: "username",
-          label: "Your Name",
-          placeholder: "Enter your name...",
-          style: 1, // 1 = Short, 2 = Paragraph
-          required: true,
-        },
-        {
-          id: "bio",
-          label: "About You",
-          style: 2,
-          minLength: 10,
-          maxLength: 500,
-        },
+        { id: "name", label: "Your Name", placeholder: "Type here...", style: 1, required: true },
+        { id: "bio", label: "About You", style: 2, minLength: 10, maxLength: 500 },
       ],
     },
     {
@@ -274,14 +278,7 @@ const modal = await CreateModal({
         },
       },
     },
-    {
-      type: "file",
-      components: {
-        id: "screenshot",
-        label: "Attach Screenshot (Optional)",
-        required: false,
-      },
-    },
+    { type: "file", components: { id: "screenshot", label: "Screenshot (Optional)", required: false } },
   ],
 });
 
@@ -291,19 +288,18 @@ await interaction.showModal(modal);
 </details>
 
 <details>
-<summary>🧩 CreateComponents — Full Discord Components v2 Builder</summary>
+<summary><kbd><strong>🔽 CLICK TO EXPAND</strong></kbd> &nbsp;<strong>🧩 CreateComponents — Full Components v2 Builder</strong></summary>
 
-Build rich Components v2 messages (`Container`, `Text`, `Section` with `thumbnail` or `button`, `Separator`, `Media Gallery`, `File`, `Buttons`, `Select Menus`, and `Accent Color` — including 6-digit & 8-digit hex colors!):
+Supports `color` (6-digit & 8-digit hex), `text`, `section` (`thumbnail` or `button` accessory), `separator`, `media`, `file`, `button`, and `menu`:
 
 ```js
 const { CreateComponents } = require("djs-builder");
 
-// Pass `true` for Container Mode, or `false` for Array Mode
 const components = await CreateComponents(true, [
   { type: "color", color: "#5865F2" },
   {
     type: "section",
-    content: "## 🎉 Welcome to the Server!\nEnjoy our community and events.",
+    content: "## 🎉 Welcome!\nEnjoy our community and events.",
     accessory: {
       type: "thumbnail",
       url: client.user.displayAvatarURL({ size: 256, extension: "png" }),
@@ -311,55 +307,34 @@ const components = await CreateComponents(true, [
     },
   },
   { type: "separator", divider: true, spacing: 1 },
-  {
-    type: "media",
-    links: ["https://ik.imagekit.io/041image/discord/djs-builder"],
-  },
-  {
-    type: "button",
-    components: [
-      [
-        { id: "rules_btn", label: "Read Rules", style: 1, emoji: "📜" },
-        { label: "Support", style: 5, url: "https://discord.gg/myRzt9XCh2" },
-      ],
-    ],
-  },
+  { type: "media", links: ["https://ik.imagekit.io/041image/discord/djs-builder"] },
 ]);
 
-// ⚠️ Components v2 messages MUST include flags: [32768] (MessageFlags.IsComponentsV2)
 await channel.send({ components, flags: [32768] });
 ```
 
-> 📚 **Need all 8 component types & advanced examples?** Read the full encyclopedia in [docs/components-guide.md](https://github.com/abdullah-2005-3/djs-builder/blob/main/docs/components-guide.md).
+> 📚 **Full 8-type Components v2 Encyclopedia & Examples:** [docs/components-guide.md](https://github.com/abdullah-2005-3/djs-builder/blob/main/docs/components-guide.md)
 
 </details>
 
 <details>
-<summary>⏰ Wait & 👤 GetUser — Input Collectors & Smart Member Resolver</summary>
+<summary><kbd><strong>🔽 CLICK TO EXPAND</strong></kbd> &nbsp;<strong>⏰ Wait &amp; 👤 GetUser — Input Collectors &amp; Smart Member Resolver</strong></summary>
 
-**`Wait`** — Wait for a user's message, interaction (button/select), or both:
 ```js
-const { Wait } = require("djs-builder");
+const { Wait, GetUser } = require("djs-builder");
 
+// ⏰ Wait for message, interaction, or both
 const reply = await Wait({
   context: message,
   userId: message.author.id, // null to accept anyone
   type: "both", // "message" | "interaction" | "both"
-  time: 30000, // ms
+  time: 30000, // timeout in ms
 });
 
-if (!reply) return message.reply("⏰ Timed out!");
-```
-
-**`GetUser`** — Resolves a `GuildMember` automatically from mention, user ID argument, or replied message:
-```js
-const { GetUser } = require("djs-builder");
-
+// 👤 Auto-resolve GuildMember from mention, ID argument, or replied message
 const found = await GetUser(message);
-if (!found) return message.reply("❌ Please mention a user, pass an ID, or reply to their message.");
-
+if (!found) return message.reply("❌ Mention a user, pass an ID, or reply to a message.");
 const { user: member, args } = found;
-// `member` is a GuildMember; `args` contains the remaining arguments
 ```
 
 </details>
@@ -368,9 +343,40 @@ const { user: member, args } = found;
 
 ## 🏆 Level System
 
-A complete, MongoDB-backed XP & leveling engine with automatic role rewards, cooldowns, 4 leveling curves (`line`, `balanced`, `exponential`, `custom`), indexed queries, and fast `countDocuments` rank calculation.
+Track XP, handle automatic level-ups & role rewards, and render fast leaderboards 🎮✨.
+
+**Features:**
+- **🎲 4 XP curves: `line`, `balanced`, `exponential`, and `custom` 📈**
+- **🏅 Automatic multi-level `roleReward` assignment & customizable `cooldown` ⏱️**
+- **⚡ Indexed MongoDB queries & fast `countDocuments` rank lookup 🚀**
+- **🌐 Live Web Dashboard integration when `Dashboard: true` 🎛️**
 
 > 💾 **Requires:** `mongoose` + MongoDB connection.
+
+### ⚡ Fast Setup
+
+```js
+const { setLevel } = require("djs-builder");
+
+client.once("clientReady", async () => {
+  await setLevel(
+    client,
+    [
+      {
+        id: "YOUR_GUILD_ID", // 🏠 Target server ID
+        cooldown: 4, // ⏱️ Seconds between XP messages
+        roleReward: { 5: "ROLE_ID_5", 10: "ROLE_ID_10" }, // 🏅 Auto roles per level
+      },
+    ],
+    {
+      onLevelUp: (msg, res) => msg.channel.send(`🎉 ${msg.author} reached **Level ${res.newLevel}**!`), // ⬆️ Level-up alert
+    }
+  );
+});
+```
+
+<details>
+<summary><kbd><strong>🔽 CLICK TO EXPAND</strong></kbd> &nbsp;<strong>⚙️ Full <code>setLevel</code> Options, Callbacks &amp; Rank Card Example</strong></summary>
 
 ```js
 const {
@@ -388,80 +394,40 @@ const {
   updateGuildConfig,
   deleteGuildConfig,
   clearConfigCache,
-  Level,
-  levelGuild,
 } = require("djs-builder");
+
+// Full setLevel configuration
+await setLevel(
+  client,
+  [
+    {
+      id: "YOUR_GUILD_ID",
+      Dashboard: false, // true = manage config from Web Dashboard
+      minXP: 5,
+      maxXP: 12,
+      xpMultiplier: 1,
+      cooldown: 4,
+      maxLevel: null,
+      blacklistedChannels: ["SPAM_CHANNEL_ID"],
+      leveling: { type: "line", amount: 300 }, // "line" | "balanced" | "exponential" | "custom"
+      roleReward: { 5: "ROLE_5", 10: "ROLE_10", 25: "ROLE_25" },
+    },
+  ],
+  {
+    onXP: async (msg, result) => {},
+    onLevelUp: async (msg, result) => {
+      await msg.channel.send(`🎉 Congrats ${msg.author}! **Level ${result.newLevel}** ⬆️`);
+    },
+    onRoleReward: async (msg, result, role) => {
+      await msg.channel.send(`🏅 ${msg.author} unlocked <@&${role.roleId}> (Level ${role.level})!`);
+    },
+  }
+);
 ```
 
-<details>
-<summary>🎮 Automatic Setup with setLevel (Recommended)</summary>
-
-Call `setLevel` inside your `clientReady` event:
-
+### 📊 Rank Card Example (`UserLevel` + `getUserRank` + `CreateBar`)
 ```js
-const { setLevel } = require("djs-builder");
-
-module.exports = {
-  name: "clientReady",
-  once: true,
-  async run(client) {
-    await setLevel(
-      client,
-      [
-        {
-          id: "YOUR_GUILD_ID",
-          Dashboard: false, // true = manage settings from the Web Dashboard
-          minXP: 5,
-          maxXP: 12,
-          xpMultiplier: 1,
-          cooldown: 4, // seconds between XP messages
-          maxLevel: null, // optional level cap
-          blacklistedChannels: ["SPAM_CHANNEL_ID"],
-          leveling: {
-            type: "line", // "line" | "balanced" | "exponential" | "custom"
-            amount: 300,
-          },
-          roleReward: {
-            5: "ROLE_ID_LEVEL_5",
-            10: "ROLE_ID_LEVEL_10",
-            25: "ROLE_ID_LEVEL_25",
-          },
-        },
-      ],
-      {
-        onXP: async (msg, result) => {
-          // Fires whenever XP is awarded
-        },
-        onLevelUp: async (msg, result) => {
-          await msg.channel.send(
-            `🎉 Congrats ${msg.author}! You reached **Level ${result.newLevel}**!`
-          );
-        },
-        onRoleReward: async (msg, result, role) => {
-          await msg.channel.send(
-            `🏅 ${msg.author} unlocked <@&${role.roleId}> at **Level ${role.level}**!`
-          );
-        },
-      }
-    );
-  },
-};
-```
-
-</details>
-
-<details>
-<summary>📊 Rank Card Example (UserLevel + getUserRank + CreateBar + CreateComponents)</summary>
-
-```js
-const {
-  UserLevel,
-  getUserRank,
-  getGuildConfig,
-  xpNeeded,
-  CreateBar,
-  CreateComponents,
-} = require("djs-builder");
+const { UserLevel, getUserRank, getGuildConfig, xpNeeded, CreateBar, CreateComponents } = require("djs-builder");
 
 const target = message.mentions.users.first() || message.author;
 const data = await UserLevel(target.id, message.guild.id);
@@ -470,19 +436,14 @@ const config = (await getGuildConfig(message.guild.id)) || {};
 
 const prevXP = data.level > 0 ? xpNeeded(data.level - 1, config) : 0;
 const nextXP = xpNeeded(data.level, config);
-const bar = CreateBar(Math.max(0, data.totalXP - prevXP), Math.max(1, nextXP - prevXP), {
-  length: 14,
-});
+const bar = CreateBar(Math.max(0, data.totalXP - prevXP), Math.max(1, nextXP - prevXP), { length: 14 });
 
 const card = await CreateComponents(true, [
   { type: "color", color: "#5865F2" },
   {
     type: "section",
     content: `### 📊 ${target}'s Rank\n> 🏆 **Rank:** \`#${rank || "-"}\`\n> ⭐ **Level:** \`${data.level}\`\n> ✨ **XP:** \`${data.totalXP} / ${nextXP}\``,
-    accessory: {
-      type: "thumbnail",
-      url: target.displayAvatarURL({ size: 256, extension: "png" }),
-    },
+    accessory: { type: "thumbnail", url: target.displayAvatarURL({ size: 256, extension: "png" }) },
   },
   { type: "separator", divider: true, spacing: 1 },
   { type: "text", content: `\`${bar}\`` },
@@ -491,25 +452,18 @@ const card = await CreateComponents(true, [
 await message.reply({ components: card, flags: [32768] });
 ```
 
-</details>
-
-<details>
-<summary>🎲 Manual addXP & Helper Functions Reference</summary>
-
+### 🎲 Manual `addXP` & Helpers
 ```js
-const result = await addXP("USER_ID", "GUILD_ID", {
+await addXP("USER_ID", "GUILD_ID", {
   xpType: "text", // "text" | "voice"
   minXP: 5,
   maxXP: 15,
-  amount_add: 50, // Optional fixed XP override
+  amount_add: 50, // Optional fixed XP
   level_add: 1, // Optional direct level boost
-  member: message.member, // Pass member to auto-assign roleReward
+  member: message.member, // Auto-assigns roleReward if passed
 });
 
-// Top 10 leaderboard ("totalXP" | "text" | "voice" | "level")
-const top = await leaderboard("GUILD_ID", "totalXP", 10);
-
-// Reset a user or entire guild
+const top10 = await leaderboard("GUILD_ID", "totalXP", 10); // "totalXP" | "text" | "voice" | "level"
 await resetUser("USER_ID", "GUILD_ID");
 await resetGuild("GUILD_ID");
 ```
@@ -520,165 +474,161 @@ await resetGuild("GUILD_ID");
 
 ## 🛡️ Logging System
 
-Track **21 Discord server events** with rich embeds, accurate Audit Log executor detection, invite tracking, and full **Multi-Bot isolation** (`WeakMap` per client).
+Track **21 Discord server events** with rich embeds, exact Audit Log executor lookup, invite tracking, and isolated Multi-Bot config 🛡️.
 
-> 🪶 **No MongoDB needed in Code Mode!** Only `database: true` requires `mongoose`.
+**Features:**
+- **🪶 Zero-Database Code Mode — works without MongoDB! ⚡**
+- **🗄️ Optional MongoDB Mode — live editing from Web Dashboard & Slash Commands 🎛️**
+- **🎨 Custom channels, custom embed colors & event toggles per guild ✨**
+- **🤖 Multi-Bot safe via per-client `WeakMap` isolation 🔒**
 
-```js
-const { log, Log, getLogConfigData } = require("djs-builder");
-```
+### ⚡ Fast Setup
 
-<details>
-<summary>⚡ Code Mode (Zero Database) vs Database Mode</summary>
-
-**Mode 1 — Code Mode (No MongoDB required):**
 ```js
 const { log } = require("djs-builder");
 
-module.exports = {
-  name: "clientReady",
-  once: true,
-  async run(client) {
-    await log(client, {
-      Data: [
-        {
-          guildId: "YOUR_GUILD_ID",
-          channelId: "DEFAULT_LOG_CHANNEL_ID",
-          channels: {
-            messageDelete: "MSG_LOG_CHANNEL_ID",
-            voiceStateUpdate: "VOICE_LOG_CHANNEL_ID",
-          },
-          colors: {
-            messageDelete: "#ff0000",
-            guildMemberAdd: "#10b981",
-          },
-          disable: ["emojiUpdate"],
+client.once("clientReady", () => {
+  log(client, {
+    Data: [
+      {
+        guildId: "YOUR_GUILD_ID", // 🏠 Target server ID
+        channelId: "LOG_CHANNEL_ID", // 💬 Channel to send logs to (No MongoDB needed!)
+      },
+    ],
+  });
+});
+```
+
+<details>
+<summary><kbd><strong>🔽 CLICK TO EXPAND</strong></kbd> &nbsp;<strong>🛡️ Advanced Modes, Custom Channels/Colors &amp; All 21 Events</strong></summary>
+
+**Custom Channels, Colors & Disabled Events (Code Mode):**
+```js
+const { log } = require("djs-builder");
+
+client.once("clientReady", async () => {
+  await log(client, {
+    Data: [
+      {
+        guildId: "YOUR_GUILD_ID",
+        channelId: "DEFAULT_LOG_CHANNEL_ID",
+        channels: {
+          messageDelete: "MSG_LOG_CHANNEL_ID",
+          voiceStateUpdate: "VOICE_LOG_CHANNEL_ID",
         },
-      ],
-    });
-  },
-};
+        colors: {
+          messageDelete: "#ff0000",
+          guildMemberAdd: "#10b981",
+        },
+        disable: ["emojiUpdate"],
+      },
+    ],
+  });
+});
 ```
 
-**Mode 2 — MongoDB Mode (Editable live from Web Dashboard & Slash Commands):**
+**Database Mode (Editable live from Dashboard / Slash Command):**
 ```js
-const { log } = require("djs-builder");
-
-module.exports = {
-  name: "clientReady",
-  once: true,
-  async run(client) {
-    await log(client, { database: true });
-  },
-};
+await log(client, { database: true }); // Requires MongoDB connection
 ```
 
-</details>
-
-<details>
-<summary>📋 Supported Events (21 Events)</summary>
-
+### 📋 Supported Event Types (21 Events)
 | Category | Event Names |
 | :--- | :--- |
 | **Messages** | `messageDelete`, `messageUpdate` |
 | **Channels** | `channelCreate`, `channelDelete`, `channelUpdate` |
-| **Members** | `guildMemberAdd` (with invite tracker), `guildMemberRemove` (kick/leave), `guildMemberUpdate`, `guildBanAdd`, `guildBanRemove` |
+| **Members** | `guildMemberAdd` (invite tracker), `guildMemberRemove` (kick/leave), `guildMemberUpdate`, `guildBanAdd`, `guildBanRemove` |
 | **Roles** | `roleCreate`, `roleDelete`, `roleUpdate` |
 | **Voice & Invites** | `voiceStateUpdate`, `inviteCreate` |
 | **Emojis & Stickers** | `emojiCreate`, `emojiDelete`, `emojiUpdate`, `stickerCreate`, `stickerDelete`, `stickerUpdate` |
 
-</details>
+> 🛠️ **Complete `/log` Slash Command & Direct `Log` Model Guide:** [docs/logging-command.md](https://github.com/abdullah-2005-3/djs-builder/blob/main/docs/logging-command.md)
 
-> 🛠️ **Want the complete `/log` slash command & direct `Log` model examples?** See [docs/logging-command.md](https://github.com/abdullah-2005-3/djs-builder/blob/main/docs/logging-command.md).
+</details>
 
 ---
 
 ## 🎉 Giveaway System
 
-Full contest management supporting **Button** & **Reaction** entries, required roles, fair **Fisher-Yates** winner selection, pause/resume, time adjustments, rerolls, and Web Dashboard controls.
+All-in-one contest management supporting **Buttons** & **Reactions**, required roles, fair **Fisher-Yates** winner selection, pause/resume, time edits, and rerolls 🏆✨.
+
+**Features:**
+- **🔘 Supports both Button and Reaction entries 🎉**
+- **🎲 Statistically fair Fisher-Yates winner shuffling 🎯**
+- **⏸️ Full lifecycle controls: Pause, Resume, Add/Remove Time, Reroll & Delete 🔄**
+- **🛡️ Safe single-interval `Gcheck` monitor & atomic user join/leave 🔒**
 
 > 💾 **Requires:** `mongoose` + MongoDB connection.
 
+### ⚡ Fast Setup
+
 ```js
-const {
-  Gstart,
-  Gcheck,
-  Greroll,
-  Glist,
-  Gpause,
-  Gresume,
-  Gdelete,
-  GaddUser,
-  GremoveUser,
-  GaddTime,
-  GremoveTime,
-  Gdata,
-  giveaway,
-} = require("djs-builder");
-```
+const { Gcheck, Gstart } = require("djs-builder");
 
-<details>
-<summary>🎬 Quick Usage (Start, Monitor & Controls)</summary>
+// 1️⃣ Start the automatic giveaway monitor once when the bot is ready
+client.once("clientReady", () => Gcheck(client));
 
-**1. Start automatic checker in `clientReady`:**
-```js
-const { Gcheck } = require("djs-builder");
-
-module.exports = {
-  name: "clientReady",
-  once: true,
-  async run(client) {
-    await Gcheck(client); // Safe single-interval monitor per client
-  },
-};
-```
-
-**2. Launch a giveaway (`Gstart`):**
-```js
+// 2️⃣ Launch a giveaway anywhere (e.g. inside a command)
 await Gstart({
-  context: interaction,
-  endTime: Date.now() + 60 * 60 * 1000, // 1 hour
-  winers: 1,
-  channelId: interaction.channel.id,
-  prize: "Discord Nitro",
-  reaction: {
-    type: "button", // "button" | "reaction"
-    emoji: "🎉",
-    label: "Enter Giveaway",
-    style: 1,
-    id: "djs-builder-giveaway",
-  },
-  requirements: {
-    requiredRoles: [], // Optional array of role IDs
-  },
+  context: interaction, // 📩 Interaction or Message object
+  prize: "Discord Nitro", // 🎁 Giveaway prize
+  winers: 1, // 🏆 Number of winners
+  endTime: Date.now() + 60 * 60 * 1000, // ⏱️ End timestamp (1 hour from now)
+  channelId: interaction.channel.id, // 💬 Channel to post in
+  reaction: { type: "button", emoji: "🎉", label: "Enter", style: 1 }, // 🔘 Button or reaction entry
 });
 ```
 
-**3. Management helpers:**
+<details>
+<summary><kbd><strong>🔽 CLICK TO EXPAND</strong></kbd> &nbsp;<strong>🎉 All Giveaway Management Functions &amp; Full <code>/giveaway</code> Command</strong></summary>
+
 ```js
-await Gpause(client, messageId);
-await Gresume(client, messageId);
-await Greroll(client, messageId);
-await GaddTime(messageId, client, 10 * 60 * 1000);
-await GremoveTime(messageId, client, 5 * 60 * 1000);
-await GaddUser(messageId, userId, guild);
-await GremoveUser(messageId, userId);
-await Glist("active", guildId); // "all" | "active" | "paused" | "ended"
-await Gdata(messageId);
-await Gdelete(messageId);
+const {
+  Gstart, Gcheck, Greroll, Glist, Gpause, Gresume,
+  Gdelete, GaddUser, GremoveUser, GaddTime, GremoveTime, Gdata,
+} = require("djs-builder");
+
+await Gpause(client, messageId);                   // ⏸️ Pause giveaway
+await Gresume(client, messageId);                  // ▶️ Resume giveaway
+await Greroll(client, messageId);                  // 🔄 Reroll winners
+await GaddTime(messageId, client, 10 * 60 * 1000); // ➕ Add 10 minutes
+await GremoveTime(messageId, client, 5 * 60 * 1000); // ➖ Remove 5 minutes
+await GaddUser(messageId, userId, guild);          // 👤 Add participant (checks requiredRoles)
+await GremoveUser(messageId, userId);              // ➖ Remove participant
+await Glist("active", guildId);                    // 📜 "all" | "active" | "paused" | "ended"
+await Gdata(messageId);                            // 📊 Fetch giveaway document
+await Gdelete(messageId);                          // 🗑️ Delete giveaway record
 ```
 
-</details>
+> 🛠️ **Complete All-in-One `/giveaway` Slash Command & Button Handler:** [docs/giveaway-command.md](https://github.com/abdullah-2005-3/djs-builder/blob/main/docs/giveaway-command.md)
 
-> 🛠️ **Want the complete All-in-One `/giveaway` slash command & button handler?** Copy it directly from [docs/giveaway-command.md](https://github.com/abdullah-2005-3/djs-builder/blob/main/docs/giveaway-command.md).
+</details>
 
 ---
 
 ## 🚫 Blacklist System
 
-Block specific **users**, **roles**, or **channels** (per-server or `"global"`) from using commands marked with `Blacklist: true`.
+Block **users**, **roles**, or **channels** (per-server or `"global"`) from running commands marked with `Blacklist: true` 🚫.
+
+**Features:**
+- **⚡ Single-query `checkMemberBlacklist` checks user, all roles & channel at once 🚀**
+- **🌍 Supports both Server-specific and Global blacklists 🛡️**
+- **🎛️ Live management from both Slash Commands and Web Dashboard 🌐**
 
 > 💾 **Requires:** `mongoose` + MongoDB connection.
+
+### ⚡ Fast Setup
+
+```js
+const { addToBlacklist, isBlacklisted } = require("djs-builder");
+
+await addToBlacklist(guild.id, "user", "USER_ID"); // 🚫 Block user in this server (or pass "global")
+const blocked = await isBlacklisted(guild.id, "user", "USER_ID"); // 🔍 Check if blocked (guild + global)
+// Add `Blacklist: true` inside any command file to enforce automatically!
+```
+
+<details>
+<summary><kbd><strong>🔽 CLICK TO EXPAND</strong></kbd> &nbsp;<strong>🚫 All Blacklist Functions &amp; Full <code>/blacklist</code> Command</strong></summary>
 
 ```js
 const {
@@ -687,40 +637,36 @@ const {
   isBlacklisted,
   checkMemberBlacklist,
   getBlacklist,
-  Blacklist,
 } = require("djs-builder");
-```
 
-<details>
-<summary>🔍 Functions & Fast Single-Query Check</summary>
+await addToBlacklist(guild.id, "role", "ROLE_ID");        // ➕ Block role
+await removeFromBlacklist(guild.id, "role", "ROLE_ID");   // ➖ Unblock role
+const all = await getBlacklist(guild.id);                 // 📜 Optional 2nd arg: "user" | "role" | "channel"
 
-```js
-// Add / remove (use guild.id or "global")
-await addToBlacklist(guild.id, "user", "USER_ID");
-await removeFromBlacklist(guild.id, "user", "USER_ID");
-
-// Check single target (automatically checks guild + "global")
-const blocked = await isBlacklisted(guild.id, "user", "USER_ID");
-
-// ⚡ Fast single-query check across user + all roles + channel (used internally by starter)
+// ⚡ Fast single MongoDB query for user + role IDs + channel (used internally by starter)
 const hit = await checkMemberBlacklist(guild.id, userId, roleIdsArray, channelId);
-
-// List blacklisted entries
-const list = await getBlacklist(guild.id); // optional 2nd arg: "user" | "role" | "channel"
 ```
+
+> 🛠️ **Complete `/blacklist` Slash Command:** [docs/blacklist-command.md](https://github.com/abdullah-2005-3/djs-builder/blob/main/docs/blacklist-command.md)
 
 </details>
-
-> 🛠️ **Want the complete `/blacklist` slash command?** Copy it directly from [docs/blacklist-command.md](https://github.com/abdullah-2005-3/djs-builder/blob/main/docs/blacklist-command.md).
 
 ---
 
 ## 🔄 Hot Reloading
 
-Reload prefix commands, slash commands, or events on the fly without restarting your bot:
+Reload commands and events live without restarting your bot 🔄.
+
+### ⚡ Fast Setup
+
+```js
+const { reload } = require("djs-builder");
+
+await reload(client, "all"); // 🔄 Reload "prefix" | "slash" | "events" | "all"
+```
 
 <details>
-<summary>🔄 /reload Example</summary>
+<summary><kbd><strong>🔽 CLICK TO EXPAND</strong></kbd> &nbsp;<strong>🔄 Complete <code>/reload</code> Slash Command Example</strong></summary>
 
 ```js
 const { SlashCommandBuilder } = require("discord.js");
@@ -734,7 +680,7 @@ module.exports = {
     .addStringOption((opt) =>
       opt
         .setName("type")
-        .setDescription("What to reload")
+        .setDescription("Target to reload")
         .setRequired(true)
         .addChoices(
           { name: "All", value: "all" },
@@ -757,30 +703,53 @@ module.exports = {
 
 ## ⚡ Commands & Events Options
 
-<details>
-<summary>📋 Supported Command & Event Properties</summary>
+### ⚡ Fast Setup
 
-### Command Options (Prefix & Slash)
+```js
+// 📁 Example Prefix Command (src/commands/prefix/ping.js)
+module.exports = {
+  name: "ping", // 🔤 Command name
+  cooldown: 5, // ⏱️ Cooldown in seconds
+  Permissions: ["SendMessages"], // 🛡️ Required user permissions
+  async run(client, message, args) {
+    message.reply(`🏓 Pong! \`${client.ws.ping}ms\``); // 💬 Reply with bot latency
+  },
+};
+
+// 📁 Example Event (src/events/ready.js)
+module.exports = {
+  name: "clientReady", // 🧰 Discord.js event name
+  once: true, // 1️⃣ Run only once on startup
+  run(client) {
+    console.log(`✅ Logged in as ${client.user.tag}`); // 🖥️ Startup log
+  },
+};
+```
+
+<details>
+<summary><kbd><strong>🔽 CLICK TO EXPAND</strong></kbd> &nbsp;<strong>📋 All Supported Prefix, Slash &amp; Event Properties</strong></summary>
+
+### ⚡ Command Options (Prefix & Slash)
 | Option | Type | Applies To | Description |
 | :--- | :--- | :---: | :--- |
-| `name` | `string` | Prefix | Command name |
-| `aliases` | `string[]` | Prefix | Alternative names |
+| `name` | `string` | Prefix | Command trigger name |
+| `aliases` | `string[]` | Prefix | Alternative trigger names |
 | `fastUse` | `boolean` | Prefix | Allow running without prefix |
 | `data` | `SlashCommandBuilder` | Slash | Slash command definition |
 | `run` / `execute` | `Function` | Both | Prefix: `(client, message, args)` · Slash: `(interaction, client)` |
-| `cooldown` | `number` | Both | Cooldown in seconds |
-| `Permissions` | `string[]` | Both | Required Discord permissions (e.g., `["Administrator"]`) |
-| `Blacklist` | `boolean` | Both | Enforce MongoDB blacklist check before running |
-| `ownerOnly` | `boolean` | Both | Server owner only |
-| `devOnly` | `boolean` | Both | Bot owner (`ownerId`) only |
-| `guildOnly` / `dmOnly` | `boolean` | Both | Restrict to servers or DMs |
+| `cooldown` | `number` | Both | Cooldown in seconds ⏱️ |
+| `Permissions` | `string[]` | Both | Required Discord permissions (e.g., `["Administrator"]`) 🛡️ |
+| `Blacklist` | `boolean` | Both | Auto-check MongoDB blacklist before executing 🚫 |
+| `ownerOnly` | `boolean` | Both | Server owner only 👑 |
+| `devOnly` | `boolean` | Both | Bot owner (`ownerId`) only 🔧 |
+| `guildOnly` / `dmOnly` | `boolean` | Both | Restrict to guilds or DMs 🏠 |
 
-### Event Options
+### ⚡ Event Options
 | Option | Type | Description |
 | :--- | :--- | :--- |
 | `name` | `string` | Discord.js event name (e.g., `"clientReady"`, `"messageCreate"`) |
-| `once` | `boolean` | Listen only once (`client.once`) |
-| `run` / `execute` | `Function` | Handler called with `(...eventArgs, client)` |
+| `once` | `boolean` | Run listener only once (`client.once`) |
+| `run` / `execute` | `Function` | Event handler receiving `(...args, client)` |
 
 </details>
 
@@ -788,42 +757,31 @@ module.exports = {
 
 ## 🌐 DASHBOARD
 
-A **Zero-Dependency, Cosmic Dark, Bilingual (Arabic RTL ⇄ English LTR) Admin Control Panel** built directly on Node.js native `node:http`, `node:crypto`, and `fetch` — **no Express, no Passport, no EJS, and `<1ms` response time!**
+A **Zero-Dependency, Cosmic Dark, Bilingual (Arabic RTL ⇄ English LTR) Admin Control Panel** built on pure `node:http`, `node:crypto`, and `fetch` — **zero Express, zero Passport, zero EJS, and `<1ms` response time!** 🎛️🚀
 
-**✨ Highlights in v0.8.0:**
-- 🪶 **Zero Extra Dependencies** — runs out of the box with nothing extra to install
-- 🌍 **Instant Bilingual Switcher** — Arabic (`RTL`) & English (`LTR`) with cosmic neon UI & responsive mobile drawer
-- 🛡️ **Strict Admin-Only Security:**
-  - Discord OAuth2 with anti-CSRF `state` verification
-  - `HttpOnly; SameSite=Lax` cookies (`+ Secure` on HTTPS) & automatic session expiry cleanup
-  - Mandatory `X-CSRF-Token` (`timingSafeEqual`) on every `POST` / `DELETE`
-  - **64-bit `BigInt` Permission Check** (`Administrator` or `ManageGuild`) on every guild endpoint
-  - **Global Blacklist & Bot Management** strictly restricted to `ownerId` and `admins`
-  - Zero DOM XSS & strict Snowflake/input validation
-- 🎛️ **Complete Management Modules:** Landing Page, Guild Picker, Overview & Quick Links, Commands Explorer, Levels & Leaderboard, Logs (21 events), Giveaways, Guild & Global Blacklist
+**Features:**
+- **🪶 Zero Extra Dependencies — works out of the box with `<1ms` latency ⚡**
+- **🌍 Instant Bilingual Switcher — Arabic (RTL) & English (LTR) with Cosmic UI 🎨**
+- **🔐 Strict Admin-Only Security — 64-bit `BigInt` RBAC (`Administrator` / `ManageGuild`), CSRF tokens, OAuth2 `state` & Zero XSS 🛡️**
+- **👑 Owner-Only Controls — Bot Management & Global Blacklist locked strictly to `ownerId` & `admins` 🔒**
+- **📊 Complete Modules — Landing Page, Guild Picker, Overview, Commands Explorer, Levels, Logs (21 events), Giveaways & Blacklist 🎛️**
 
-<details>
-<summary>⚙️ Setup with Starter or Standalone</summary>
+### ⚡ Fast Setup
 
-**Option 1 — Inside `starterOptions`:**
 ```js
-const starterOptions = {
-  bot: {
-    token: "YOUR_BOT_TOKEN",
-    ownerId: "YOUR_USER_ID",
-  },
-  dashboard: {
-    clientSecret: "YOUR_DISCORD_CLIENT_SECRET",
-    callbackURL: "http://localhost:3000/auth/discord/callback", // Optional
-    port: 3000, // Optional (default: 3000)
-    defaultLang: "ar", // Optional: "ar" | "en"
-    admins: ["EXTRA_ADMIN_ID"], // Optional
-    Dashboard: true, // Optional: false = read-only mode
-  },
-};
+// Inside starterOptions (or call dashboard(client, { ... }) inside clientReady):
+dashboard: {
+  clientSecret: "YOUR_DISCORD_CLIENT_SECRET", // 🔐 From Discord Developer Portal → OAuth2
+  callbackURL: "http://localhost:3000/auth/discord/callback", // 🔗 Must match OAuth2 Redirects
+  port: 3000, // 🌍 Port to listen on (default: 3000)
+  defaultLang: "ar", // 🌐 "ar" or "en"
+}
 ```
 
-**Option 2 — Standalone Usage:**
+<details>
+<summary><kbd><strong>🔽 CLICK TO EXPAND</strong></kbd> &nbsp;<strong>🔧 Standalone Usage, Options Table, API Routes &amp; Portal Setup</strong></summary>
+
+### 🔧 Standalone Usage (Without `starter`)
 ```js
 const { dashboard } = require("djs-builder");
 const { Client, GatewayIntentBits } = require("discord.js");
@@ -845,24 +803,18 @@ client.once("clientReady", () => {
 client.login("YOUR_BOT_TOKEN");
 ```
 
-</details>
-
-<details>
-<summary>🔧 Dashboard Options & API Routes</summary>
-
-### Configuration Options
+### ⚙️ Configuration Options
 | Option | Type | Required | Default | Description |
 | :--- | :--- | :---: | :---: | :--- |
-| `clientSecret` | `string` | ✅ | — | Discord Application Client Secret |
-| `callbackURL` | `string` | ❌ | `http://localhost:3000/auth/discord/callback` | Must match Discord OAuth2 Redirects |
-| `port` | `number` | ❌ | `3000` | HTTP server port |
-| `defaultLang` | `"ar" \| "en"` | ❌ | `"ar"` | Default interface language |
-| `admins` | `string[]` | ❌ | `[]` | Extra Discord user IDs with full bot-admin access |
-| `Dashboard` | `boolean` | ❌ | `true` | Set `false` to disable all write actions (read-only) |
+| `clientSecret` | `string` | ✅ | — | 🔐 Discord Application Client Secret |
+| `callbackURL` | `string` | ❌ | `http://localhost:3000/auth/discord/callback` | 🔗 OAuth2 redirect URL |
+| `port` | `number` | ❌ | `3000` | 🌍 HTTP server port |
+| `defaultLang` | `"ar" \| "en"` | ❌ | `"ar"` | 🌐 Default dashboard language |
+| `admins` | `string[]` | ❌ | `[]` | 👑 Extra Discord user IDs with full bot-admin access |
+| `Dashboard` | `boolean` | ❌ | `true` | 🔒 Set `false` for read-only mode |
 
-### Protected REST API Endpoints
-- `GET /api/auth/me` — Session & public bot summary
-- `POST /api/logout` — Destroy session *(CSRF protected)*
+### 📡 Protected REST API Endpoints
+- `GET /api/auth/me` · `POST /api/logout` *(CSRF protected)*
 - `GET /api/guilds/:guildId/overview` · `/commands` · `/levels` · `/logs` · `/giveaways` · `/blacklist` · `/members/search?q=`
 - `POST /api/guilds/:guildId/levels/user` · `/levels/config` · `/levels/role` · `/levels/blacklist-channel` · `/levels/reset-config`
 - `POST /api/guilds/:guildId/logs/channel` · `/logs/toggle` · `/logs/event` · `/logs/reset`
@@ -870,15 +822,11 @@ client.login("YOUR_BOT_TOKEN");
 - `POST / DELETE /api/guilds/:guildId/blacklist`
 - `GET / POST / DELETE /api/global/blacklist` *(Bot Owner & `admins` only)*
 
-</details>
-
-<details>
-<summary>🛠️ Discord Developer Portal Setup</summary>
-
-1. Open [Discord Developer Portal](https://discord.com/developers/applications) and select your bot application.
-2. Go to **OAuth2 → General** and copy your **Client Secret**.
-3. Under **Redirects**, add your exact `callbackURL` (e.g. `http://localhost:3000/auth/discord/callback`) and click **Save Changes**.
-4. Start your bot and open `http://localhost:3000` in your browser!
+### 🛠️ Discord Developer Portal Setup
+1. Open [Discord Developer Portal](https://discord.com/developers/applications) and select your app 🌐.
+2. Go to **OAuth2 → General** and copy your **Client Secret** 🔐.
+3. Add your exact `callbackURL` (e.g., `http://localhost:3000/auth/discord/callback`) under **Redirects** and click **Save Changes** ✅.
+4. Start your bot and visit `http://localhost:3000` 🚀.
 
 </details>
 
@@ -886,8 +834,10 @@ client.login("YOUR_BOT_TOKEN");
 
 ## 💌 Support
 
-Have suggestions, questions, or bug reports? Join our Discord server!
+Have suggestions, bug reports, or feature requests? Join our Discord community!
 
-💬 **Author:** `<@679036538511687711>`
+💬 **Contact Me:** `<@679036538511687711>`
+
+🌐 **Join our Discord:**
 
 [![Discord Banner](https://api.weblutions.com/discord/invite/myRzt9XCh2/)](https://discord.gg/myRzt9XCh2)
