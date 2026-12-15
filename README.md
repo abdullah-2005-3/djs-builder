@@ -15,24 +15,6 @@ Boost your Discord bot development with ease, speed, and all-in-one features —
 
 [![Discord Banner](https://api.weblutions.com/discord/invite/myRzt9XCh2/)](https://discord.gg/myRzt9XCh2)
 
----
-
-## 📦 Installation & Requirements
-
-- **Node.js `>= 18.0.0`** & **`discord.js ^14.0.0`**
-
-```bash
-npm install djs-builder
-```
-
-> 🪶 **True Lazy Loading:** Only install what you use!
-> - **Starter, UI Builders (`CreateRow`, `CreateBar`, `CreateModal`, `CreateComponents`, `Wait`, `GetUser`), Code-Mode Logging & Web Dashboard** need **ZERO** extra packages!
-> - **MongoDB-backed systems** (Levels, Giveaways, Blacklist, Database Logging) only need `mongoose`:
->   ```bash
->   npm install mongoose
->   ```
-
----
 
 ## 📑 Table of Contents
 
