@@ -1,4 +1,4 @@
-![Example Image](https://i.ibb.co/bbpMpQz/Picsart-24-06-06-21-22-44-570.jpg)
+![DJS-Builder](https://ik.imagekit.io/041image/discord/djs-builder)
 
 ## [![Typing SVG](https://readme-typing-svg.herokuapp.com?font=Fira+Code&pause=1000&color=00EDFF&repeat=false&width=500&lines=👋+WELCOME+TO+DJS-BUILDER)](#)
 
