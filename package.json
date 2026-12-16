@@ -1,7 +1,7 @@
 {
   "name": "djs-builder",
-  "version": "0.8.0",
-  "note": "🚀 Major Update v0.8.0!\n\n- 🧩 Full Discord.js v14.28.1 Modals & Components v2 (RadioGroup, Checkbox, CheckboxGroup, Multi-FileUpload, MentionableSelect, Multi-Container, Spoiler & Multi-Text Sections)\n- ⚡ Zero-Dependency Dashboard (no Express/Passport/EJS!) + Brand New Bilingual AR/EN UI\n- 🛡️ Full Dashboard Security Hardening (Strict Admin-Only BigInt RBAC, CSRF, HttpOnly, Zero XSS)\n- 🪶 True Lazy Loading & Removed unused dependencies (lodash, axios, express, passport, ejs)\n- 🛠️ Fixed Level, Giveaway, Log, Blacklist, SelectMenu min/max & Multi-Bot bugs + MongoDB indexes\n\n- <:npm:1107014411375353968> Learn more on [NPM](https://www.npmjs.com/package/djs-builder)\n- <:Discord:906936109114753024> DISCORD SERVER : [LINK](https://discord.gg/myRzt9XCh2)",
+  "version": "0.8.1",
+  "note": "🚀 Major Update v0.8.1!\n\n- 🧩 Full Discord.js v14.28.1 Modals & Components v2 (RadioGroup, Checkbox, CheckboxGroup, Multi-FileUpload, MentionableSelect, Multi-Container, Spoiler & Multi-Text Sections)\n- ⚡ Zero-Dependency Dashboard (no Express/Passport/EJS!) + Brand New Bilingual AR/EN UI\n- 🛡️ Full Dashboard Security Hardening (Strict Admin-Only BigInt RBAC, CSRF, HttpOnly, Zero XSS)\n- 🪶 True Lazy Loading & Removed unused dependencies (lodash, axios, express, passport, ejs)\n- 🛠️ Fixed Level, Giveaway, Log, Blacklist, SelectMenu min/max & Multi-Bot bugs + MongoDB indexes\n\n- <:npm:1107014411375353968> Learn more on [NPM](https://www.npmjs.com/package/djs-builder)\n- <:Discord:906936109114753024> DISCORD SERVER : [LINK](https://discord.gg/myRzt9XCh2)",
   "description": "🎉 Ultra-lightweight Discord.js v14 toolkit: Handler, Components v2, Modals, Zero-Dep Dashboard, Levels, Logging & Giveaways! 🥏",
   "main": "handler/starter.js",
   "types": "index.d.ts",
