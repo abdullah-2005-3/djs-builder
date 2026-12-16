@@ -3,8 +3,8 @@ const {
   StringSelectMenuBuilder,
   RoleSelectMenuBuilder,
   UserSelectMenuBuilder,
+  MentionableSelectMenuBuilder,
   ActionRowBuilder,
-  SelectMenuDefaultValueTypes,
   ButtonBuilder,
 } = require("discord.js");
 
@@ -13,6 +13,11 @@ const {
   TextInputBuilder,
   LabelBuilder,
   FileUploadBuilder,
+  RadioGroupBuilder,
+  RadioGroupOptionBuilder,
+  CheckboxGroupBuilder,
+  CheckboxGroupOptionBuilder,
+  CheckboxBuilder,
 } = require("discord.js");
 
 const {
@@ -175,7 +180,7 @@ function CreateRow(components, rowOnly = false) {
 
         if (buttonConfig.emoji) but.setEmoji(buttonConfig.emoji);
         if (buttonConfig.label) but.setLabel(buttonConfig.label);
-        if (buttonConfig.hasOwnProperty("disabled"))
+        if (Object.prototype.hasOwnProperty.call(buttonConfig, "disabled"))
           but.setDisabled(buttonConfig.disabled);
         if (buttonConfig.style === 5 && buttonConfig.url) {
           but.setURL(buttonConfig.url);
@@ -199,6 +204,8 @@ function CreateRow(components, rowOnly = false) {
         min = false,
         channelTypes = false,
         defaultValues = false,
+        defaultUsers = false,
+        defaultRoles = false,
       } = options;
 
       let selectMenu;
@@ -206,19 +213,29 @@ function CreateRow(components, rowOnly = false) {
       else if (type === "user") selectMenu = new UserSelectMenuBuilder();
       else if (type === "role") selectMenu = new RoleSelectMenuBuilder();
       else if (type === "channel") selectMenu = new ChannelSelectMenuBuilder();
+      else if (type === "mentionable")
+        selectMenu = new MentionableSelectMenuBuilder();
+      else throw new Error(`Unsupported select menu type: ${type}`);
 
       selectMenu.setCustomId(id);
       selectMenu.setPlaceholder(placeholder);
-      if (options.required !== undefined && typeof selectMenu.setRequired === "function") {
+      if (
+        options.required !== undefined &&
+        typeof selectMenu.setRequired === "function"
+      ) {
         selectMenu.setRequired(options.required);
       }
 
       if (min) {
-        selectMenu.setMinValues(Math.min(min, data.length));
+        const safeMin =
+          type === "string" && data.length > 0
+            ? Math.min(min, data.length)
+            : min;
+        selectMenu.setMinValues(safeMin);
       }
       if (max) {
         selectMenu.setMaxValues(max);
-      } else if (min) {
+      } else if (min && type === "string" && data.length > 0) {
         selectMenu.setMaxValues(data.length);
       }
 
@@ -242,9 +259,17 @@ function CreateRow(components, rowOnly = false) {
         else if (type === "role") selectMenu.setDefaultRoles(...defaultValues);
         else if (type === "channel")
           selectMenu.setDefaultChannels(...defaultValues);
+        else if (type === "mentionable")
+          selectMenu.setDefaultValues(...defaultValues);
+      }
+      if (type === "mentionable") {
+        if (Array.isArray(defaultUsers) && defaultUsers.length)
+          selectMenu.addDefaultUsers(...defaultUsers);
+        if (Array.isArray(defaultRoles) && defaultRoles.length)
+          selectMenu.addDefaultRoles(...defaultRoles);
       }
 
-      if (options.hasOwnProperty("disabled")) {
+      if (Object.prototype.hasOwnProperty.call(options, "disabled")) {
         selectMenu.setDisabled(options.disabled);
       }
 
@@ -308,7 +333,7 @@ async function CreateModal(options) {
       );
 
       const menu = new LabelBuilder().setLabel(
-        options.mine_label || "Select an option",
+        options.mine_label || options.label_title || "Select an option",
       );
       if (type === "string") {
         menu.setStringSelectMenuComponent(selectMenu);
@@ -318,22 +343,122 @@ async function CreateModal(options) {
         menu.setRoleSelectMenuComponent(selectMenu);
       } else if (type === "channel") {
         menu.setChannelSelectMenuComponent(selectMenu);
+      } else if (type === "mentionable") {
+        menu.setMentionableSelectMenuComponent(selectMenu);
       }
       if (options.mine_description)
         menu.setDescription(options.mine_description);
 
       modal.addLabelComponents(menu);
     } else if (com.type === "file") {
-      const { id, label, description, required } = com.components;
+      const {
+        id,
+        label,
+        description,
+        required,
+        min,
+        minValues,
+        max,
+        maxValues,
+        fileTypes,
+      } = com.components;
 
       const fileUpload = new LabelBuilder().setLabel(label);
       if (description) fileUpload.setDescription(description);
 
-      fileUpload.setFileUploadComponent(
-        new FileUploadBuilder().setCustomId(id).setRequired(required === undefined ? false : required)
-      );
+      const uploader = new FileUploadBuilder()
+        .setCustomId(id)
+        .setRequired(required === undefined ? false : required);
 
+      const minVal = minValues ?? min;
+      const maxVal = maxValues ?? max;
+      if (minVal !== undefined) uploader.setMinValues(minVal);
+      if (maxVal !== undefined) uploader.setMaxValues(maxVal);
+      if (Array.isArray(fileTypes) && fileTypes.length) {
+        uploader.setFileTypes(fileTypes);
+      }
+
+      fileUpload.setFileUploadComponent(uploader);
       modal.addLabelComponents(fileUpload);
+    } else if (com.type === "radio") {
+      const {
+        id,
+        label,
+        description,
+        required,
+        options: radioOpts = [],
+      } = com.components;
+
+      const radio = new RadioGroupBuilder().setCustomId(id);
+      if (required !== undefined) radio.setRequired(required);
+
+      const builtOpts = radioOpts.map((o) => {
+        const opt = new RadioGroupOptionBuilder()
+          .setLabel(o.label)
+          .setValue(String(o.value));
+        if (o.description) opt.setDescription(o.description);
+        if (o.default) opt.setDefault(true);
+        return opt;
+      });
+      if (builtOpts.length) radio.addOptions(...builtOpts);
+
+      const wrapper = new LabelBuilder()
+        .setLabel(label)
+        .setRadioGroupComponent(radio);
+      if (description) wrapper.setDescription(description);
+
+      modal.addLabelComponents(wrapper);
+    } else if (com.type === "checkboxGroup") {
+      const {
+        id,
+        label,
+        description,
+        required,
+        min,
+        minValues,
+        max,
+        maxValues,
+        options: cbOpts = [],
+      } = com.components;
+
+      const group = new CheckboxGroupBuilder().setCustomId(id);
+      if (required !== undefined) group.setRequired(required);
+      const minVal = minValues ?? min;
+      const maxVal = maxValues ?? max;
+      if (minVal !== undefined) group.setMinValues(minVal);
+      if (maxVal !== undefined) group.setMaxValues(maxVal);
+
+      const builtOpts = cbOpts.map((o) => {
+        const opt = new CheckboxGroupOptionBuilder()
+          .setLabel(o.label)
+          .setValue(String(o.value));
+        if (o.description) opt.setDescription(o.description);
+        if (o.default) opt.setDefault(true);
+        return opt;
+      });
+      if (builtOpts.length) group.addOptions(...builtOpts);
+
+      const wrapper = new LabelBuilder()
+        .setLabel(label)
+        .setCheckboxGroupComponent(group);
+      if (description) wrapper.setDescription(description);
+
+      modal.addLabelComponents(wrapper);
+    } else if (com.type === "checkbox") {
+      const {
+        id,
+        label,
+        description,
+        default: isDefault = false,
+      } = com.components;
+
+      const cb = new CheckboxBuilder().setCustomId(id).setDefault(Boolean(isDefault));
+      const wrapper = new LabelBuilder()
+        .setLabel(label)
+        .setCheckboxComponent(cb);
+      if (description) wrapper.setDescription(description);
+
+      modal.addLabelComponents(wrapper);
     } else if (com.type === "text") {
       const { content } = com.components;
       const text = new TextDisplayBuilder().setContent(content);
@@ -346,6 +471,16 @@ async function CreateModal(options) {
 
 //////////////////////////////////* components creat 🔩
 
+function parseAccentColor(colorValue) {
+  if (typeof colorValue === "string") {
+    const parsed = parseInt(colorValue.replace("#", "").slice(0, 6), 16);
+    return Number.isNaN(parsed) ? null : parsed;
+  }
+  return typeof colorValue === "number" && !Number.isNaN(colorValue)
+    ? colorValue
+    : null;
+}
+
 async function CreateComponents(container, components) {
   let result;
   if (container === true) {
@@ -355,7 +490,17 @@ async function CreateComponents(container, components) {
   }
 
   for (const item of components) {
-    if (item.type === "text") {
+    if (item.type === "container" && container !== true) {
+      const innerItems = [...(item.components || [])];
+      if (item.color !== undefined) {
+        innerItems.unshift({ type: "color", color: item.color });
+      }
+      if (item.spoiler) {
+        innerItems.unshift({ type: "spoiler", spoiler: true });
+      }
+      const [builtContainer] = await CreateComponents(true, innerItems);
+      result.push(builtContainer);
+    } else if (item.type === "text") {
       const text = new TextDisplayBuilder().setContent(item.content);
 
       if (container !== true) {
@@ -425,9 +570,14 @@ async function CreateComponents(container, components) {
     } else if (item.type === "section") {
       const section = new SectionBuilder();
 
-      if (item.content) {
+      const texts = Array.isArray(item.content)
+        ? item.content
+        : item.content
+          ? [item.content]
+          : [];
+      for (const contentStr of texts.slice(0, 3)) {
         section.addTextDisplayComponents(
-          new TextDisplayBuilder().setContent(item.content),
+          new TextDisplayBuilder().setContent(contentStr),
         );
       }
 
@@ -436,6 +586,11 @@ async function CreateComponents(container, components) {
           const btn = new ButtonBuilder().setStyle(item.accessory.style || 2);
           if (item.accessory.label) btn.setLabel(item.accessory.label);
           if (item.accessory.emoji) btn.setEmoji(item.accessory.emoji);
+          if (
+            Object.prototype.hasOwnProperty.call(item.accessory, "disabled")
+          ) {
+            btn.setDisabled(item.accessory.disabled);
+          }
           if (item.accessory.style !== 5) {
             btn.setCustomId(item.accessory.id);
           } else if (item.accessory.url) {
@@ -447,6 +602,7 @@ async function CreateComponents(container, components) {
           const thumb = new ThumbnailBuilder().setURL(item.accessory.url);
           if (item.accessory.description)
             thumb.setDescription(item.accessory.description);
+          if (item.accessory.spoiler) thumb.setSpoiler(true);
           section.setThumbnailAccessory(thumb);
         }
       }
@@ -458,13 +614,17 @@ async function CreateComponents(container, components) {
       }
     } else if (item.type === "color") {
       if (container === true) {
-        let colorValue = item.color;
-        if (typeof colorValue === "string") {
-          colorValue = parseInt(colorValue.replace("#", "").slice(0, 6), 16);
+        const parsed = parseAccentColor(item.color);
+        if (parsed !== null) {
+          result.setAccentColor(parsed);
         }
-        if (typeof colorValue === "number" && !Number.isNaN(colorValue)) {
-          result.setAccentColor(colorValue);
+        if (item.spoiler) {
+          result.setSpoiler(true);
         }
+      }
+    } else if (item.type === "spoiler") {
+      if (container === true) {
+        result.setSpoiler(item.spoiler !== false);
       }
     }
   }
