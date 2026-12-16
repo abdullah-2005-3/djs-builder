@@ -177,7 +177,7 @@ const rows = CreateRow([
     { id: "btn_cancel", label: "Cancel", style: 4, emoji: "❌" },
     { label: "NPM", style: 5, url: "https://www.npmjs.com/package/djs-builder" },
   ],
-  // Row 2: Select Menu ("string" | "user" | "role" | "channel")
+  // Row 2: Select Menu ("string" | "user" | "role" | "channel" | "mentionable")
   {
     type: "string",
     options: {
@@ -226,7 +226,9 @@ CreateBar(3, 5, { length: 10, fill: "🟩", empty: "⬜", showPercent: true });
 </details>
 
 <details>
-<summary><kbd><strong>🔽 CLICK TO EXPAND</strong></kbd> &nbsp;<strong>🔳 CreateModal — Text Inputs, Menus, File Uploads &amp; Text</strong></summary>
+<summary><kbd><strong>🔽 CLICK TO EXPAND</strong></kbd> &nbsp;<strong>🔳 CreateModal — Inputs, Radio, Checkboxes, Menus &amp; Multi-File Uploads</strong></summary>
+
+Supports `textInput`, `radio` (`RadioGroup`), `checkboxGroup`, `checkbox`, `menu` (`string` | `user` | `role` | `channel` | `mentionable`), `file` (with `min` / `max` / `fileTypes`), and `text`:
 
 ```js
 const { CreateModal } = require("djs-builder");
@@ -235,67 +237,104 @@ const modal = await CreateModal({
   id: "submit_report",
   title: "Submit Application",
   components: [
-    { type: "text", components: { content: "Fill in the form below:" } },
     {
       type: "textInput",
       components: [
         { id: "name", label: "Your Name", placeholder: "Type here...", style: 1, required: true },
-        { id: "bio", label: "About You", style: 2, minLength: 10, maxLength: 500 },
       ],
     },
     {
-      type: "menu",
+      type: "radio",
       components: {
-        type: "string",
-        options: {
-          id: "category",
-          mine_label: "Category",
-          placeholder: "Select a category",
-          data: [
-            { title: "Support", id: "support" },
-            { title: "Suggestion", id: "suggestion" },
-          ],
-          label: "title",
-          value: "id",
-        },
+        id: "priority",
+        label: "Priority",
+        required: true,
+        options: [
+          { label: "Normal", value: "normal", description: "Standard request", default: true },
+          { label: "Urgent", value: "urgent", description: "High priority" },
+        ],
       },
     },
-    { type: "file", components: { id: "screenshot", label: "Screenshot (Optional)", required: false } },
+    {
+      type: "checkboxGroup",
+      components: {
+        id: "tags",
+        label: "Topics",
+        min: 0,
+        max: 2,
+        options: [
+          { label: "Bug", value: "bug", default: true },
+          { label: "Feature", value: "feature" },
+        ],
+      },
+    },
+    {
+      type: "checkbox",
+      components: { id: "anonymous", label: "Hide my name?", default: false },
+    },
+    {
+      type: "file",
+      components: {
+        id: "screenshots",
+        label: "Screenshots (1–3)",
+        required: false,
+        max: 3,
+        fileTypes: [".png", ".jpg", ".webp"], // optional extension filter
+      },
+    },
   ],
 });
 
 await interaction.showModal(modal);
 ```
 
+> 💡 **Reading values in `ModalSubmitInteraction`:** `getTextInputValue(id)`, `getRadioGroup(id)`, `getCheckboxGroup(id)`, `getCheckbox(id)`, `getUploadedFiles(id)`, `getSelectedMentionables(id)`.
+
 </details>
 
 <details>
-<summary><kbd><strong>🔽 CLICK TO EXPAND</strong></kbd> &nbsp;<strong>🧩 CreateComponents — Full Components v2 Builder</strong></summary>
+<summary><kbd><strong>🔽 CLICK TO EXPAND</strong></kbd> &nbsp;<strong>🧩 CreateComponents — Full Components v2 &amp; Multi-Container Builder</strong></summary>
 
-Supports `color` (6-digit & 8-digit hex), `text`, `section` (`thumbnail` or `button` accessory), `separator`, `media`, `file`, `button`, and `menu`:
+Supports `container` (multi-container in array mode), `color` (hex + `spoiler: true`), `spoiler`, `text`, `section` (string or array of up to 3 texts + `thumbnail` with `spoiler` or `button` with `disabled`), `separator`, `media`, `file`, `button`, and `menu` (`string` | `user` | `role` | `channel` | `mentionable`):
 
 ```js
 const { CreateComponents } = require("djs-builder");
 
-const components = await CreateComponents(true, [
-  { type: "color", color: "#5865F2" },
+// Multi-Container mode (container = false) — or pass true for a single container
+const components = await CreateComponents(false, [
   {
-    type: "section",
-    content: "## 🎉 Welcome!\nEnjoy our community and events.",
-    accessory: {
-      type: "thumbnail",
-      url: client.user.displayAvatarURL({ size: 256, extension: "png" }),
-      description: "Bot Avatar",
-    },
+    type: "container",
+    color: "#5865F2",
+    components: [
+      {
+        type: "section",
+        content: [
+          "## 🎉 Welcome!",
+          "- Enjoy our community and events.",
+        ],
+        accessory: {
+          type: "thumbnail",
+          url: client.user.displayAvatarURL({ size: 256, extension: "png" }),
+          description: "Bot Avatar",
+          spoiler: false, // set true to blur thumbnail
+        },
+      },
+      { type: "separator", divider: true, spacing: 1 },
+      { type: "media", links: ["https://ik.imagekit.io/041image/discord/djs-builder"] },
+    ],
   },
-  { type: "separator", divider: true, spacing: 1 },
-  { type: "media", links: ["https://ik.imagekit.io/041image/discord/djs-builder"] },
+  {
+    type: "container",
+    color: "#22c55e",
+    spoiler: true, // hides the entire second container behind a spoiler
+    components: [{ type: "text", content: "### 👁️ Spoiler Container Content" }],
+  },
 ]);
 
 await channel.send({ components, flags: [32768] });
 ```
 
-> 📚 **Full 8-type Components v2 Encyclopedia & Examples:** [docs/components-guide.md](https://github.com/abdullah-2005-3/djs-builder/blob/main/docs/components-guide.md)
+> 📚 **Full Components v2 Encyclopedia & Examples:** [docs/components-guide.md](https://github.com/abdullah-2005-3/djs-builder/blob/main/docs/components-guide.md)
 
 </details>
 
