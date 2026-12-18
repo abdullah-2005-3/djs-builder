@@ -60,6 +60,20 @@ const levelGuild = models.levelGuild || model("levelGuild", guildSchema);
 
 ////////////////////////////////! 🗃️ Cache System
 const configCache = new Map();
+const cooldownCache = new Map(); // `${guildId}:${userId}` -> expiresAt ms
+
+function clearCooldownCache(guildId, userId = null) {
+  if (userId && guildId) {
+    cooldownCache.delete(`${guildId}:${userId}`);
+  } else if (guildId) {
+    const prefix = `${guildId}:`;
+    for (const k of cooldownCache.keys()) {
+      if (k.startsWith(prefix)) cooldownCache.delete(k);
+    }
+  } else {
+    cooldownCache.clear();
+  }
+}
 
 function clearConfigCache(guildId) {
   if (guildId) {
@@ -252,6 +266,39 @@ async function addXP(userId, guildId, options = {}) {
     };
   }
 
+  ////////////////////////////////! 🚫 Blacklist check (before DB read to save queries)
+  if (
+    options.channelId &&
+    config.blacklistedChannels?.includes(options.channelId)
+  ) {
+    return {
+      newLevel: 0,
+      oldLevel: 0,
+      totalXP: 0,
+      leveledUp: false,
+      blacklisted: true,
+    };
+  }
+
+  ////////////////////////////////! ⏱️ Fast In-Memory Cooldown Check (saves 70-90% DB queries)
+  const cooldownDuration = Number(config.cooldown ?? options.cooldown ?? 0) || 0;
+  const cdKey = `${guildId}:${userId}`;
+  const nowMs = Date.now();
+  if (cooldownDuration > 0 && cooldownCache.has(cdKey)) {
+    const expiresAt = cooldownCache.get(cdKey);
+    if (nowMs < expiresAt) {
+      return {
+        newLevel: 0,
+        oldLevel: 0,
+        totalXP: 0,
+        leveledUp: false,
+        onCooldown: true,
+        remainingCooldown: Math.ceil((expiresAt - nowMs) / 1000),
+      };
+    }
+    cooldownCache.delete(cdKey);
+  }
+
   let data = await Level.findOne({ userId, guildId });
   if (!data) {
     data = new Level({ userId, guildId });
@@ -262,28 +309,13 @@ async function addXP(userId, guildId, options = {}) {
   let roleRewardAdded = false;
   const newRole = [];
 
-  ////////////////////////////////! 🚫 Blacklist check
-  if (
-    options.channelId &&
-    config.blacklistedChannels?.includes(options.channelId)
-  ) {
-    return {
-      newLevel: data.level,
-      oldLevel,
-      totalXP: data.totalXP,
-      leveledUp: false,
-      blacklisted: true,
-    };
-  }
-
-  ////////////////////////////////! ⏱️ Cooldown check
-  const cooldownDuration = config.cooldown ?? options.cooldown ?? 0;
-
+  ////////////////////////////////! ⏱️ Persistent Cooldown Fallback (handles bot restarts)
   if (cooldownDuration > 0) {
-    const now = new Date();
+    const now = new Date(nowMs);
     if (data.lastMessageTimestamp) {
-      const timeDiff = (now - data.lastMessageTimestamp) / 1000;
+      const timeDiff = (nowMs - new Date(data.lastMessageTimestamp).getTime()) / 1000;
       if (timeDiff < cooldownDuration) {
+        cooldownCache.set(cdKey, new Date(data.lastMessageTimestamp).getTime() + cooldownDuration * 1000);
         return {
           newLevel: data.level,
           oldLevel,
@@ -295,6 +327,13 @@ async function addXP(userId, guildId, options = {}) {
       }
     }
     data.lastMessageTimestamp = now;
+    cooldownCache.set(cdKey, nowMs + cooldownDuration * 1000);
+    if (cooldownCache.size > 10000) {
+      for (const [k, exp] of cooldownCache.entries()) {
+        if (exp <= nowMs) cooldownCache.delete(k);
+        if (cooldownCache.size <= 5000) break;
+      }
+    }
   }
 
   ////////////////////////////////! 🎲 XP
@@ -419,11 +458,13 @@ async function getUserRank(userId, guildId, type = "totalXP") {
 
 ////////////////////////////////! 🗑️ Delete user data
 async function resetUser(userId, guildId) {
+  clearCooldownCache(guildId, userId);
   return await Level.findOneAndDelete({ userId, guildId });
 }
 
 ////////////////////////////////! 🔥 Reset all users in a guild
 async function resetGuild(guildId) {
+  clearCooldownCache(guildId);
   return await Level.deleteMany({ guildId });
 }
 

@@ -260,7 +260,7 @@ module.exports = {
       const giveaway = await Gstart({
         context: interaction,
         channelId: channel.id,
-        winers: winnerCount,
+        winners: winnerCount,
         endTime: endTimeMs,
         prize: prize,
         embed: {
@@ -483,10 +483,10 @@ module.exports = {
         }
       );
 
-      if (data.ended && data.winers.length > 0) {
+      if (data.ended && data.winners?.length > 0) {
         giveawayEmbed.addFields({
           name: "🏅 Past Winners",
-          value: data.winers.map((u) => `<@${u}>`).join(", ") || "N/A",
+          value: data.winners.map((u) => `<@${u}>`).join(", ") || "N/A",
           inline: false,
         });
       }

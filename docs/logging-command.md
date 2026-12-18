@@ -508,14 +508,15 @@ module.exports = {
 
 ### 💡 Tips & Notes
 
-- 🔄 **Caching**: The system caches guild configurations for better performance.
-- 🔐 **Permissions**: Make sure your bot has `View Audit Log` permission for full functionality.
-- 📢 **Invite Tracking**: Uses `discord-inviter` package for accurate invite tracking.
-- 🎨 **Default Colors**: Each event type has sensible default colors if not customized.
-- 🚫 **Disabled Events**: Events in the `disable` array will be completely ignored.
-- 📂 **Channel Fallback**: If no specific channel is set for an event, it uses `channelId`.
-- 💾 **Database Mode**: Recommended for multi-server bots with dynamic configuration needs.
-- 🌐 **Dashboard Integration**: When using database mode, you can manage logs via the web dashboard!
+- 🔄 **Caching:** The system caches guild configurations and uses a real-time Gateway Audit Log cache (`GuildAuditLogEntryCreate`) for zero-REST-call executor lookup.
+- 🔐 **Permissions & Intents:** Grant `View Audit Log` (and `Manage Server` for invite tracking), and enable `GuildModeration` & `AutoModerationExecution` intents for full coverage.
+- 📢 **Built-in Invite Tracking:** Native zero-dependency invite tracker inside `djs-builder` (supports normal, single-use, Vanity URL & Bot invites — no `discord-inviter` needed!).
+- 🧩 **Components v2 Native:** All 32 event logs render as modern Components v2 containers with `allowedMentions: { parse: [] }`, hybrid **MediaGallery** image archiving (strict `80 MB` global RAM cap), and attached `.txt` `File` transcripts for bulk deletes.
+- 🎨 **Default Colors:** Each event type has sensible default accent colors if not customized.
+- 🚫 **Disabled Events & Filters:** Configure `disable`, `ignoreBots`, `ignoreChannels`, `ignoreRoles`, and `trackInvites`.
+- 📂 **Channel Fallback:** If no specific channel is set for an event, it uses `channelId`.
+- 💾 **Database Mode:** Recommended for multi-server bots with dynamic configuration needs.
+- 🌐 **Dashboard Integration:** When using database mode, manage all 32 log events live via the web dashboard!
 
 ---
 

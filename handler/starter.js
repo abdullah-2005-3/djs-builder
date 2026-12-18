@@ -88,7 +88,7 @@ async function loadSlash(client, path) {
     delete require.cache[require.resolve(file.path)];
   }
 
-  const validSlashCommands = slash_files
+  const validAppCommands = slash_files
     .map((f) => {
       const cmd = require(f.path);
       cmd.file_path = f.path;
@@ -100,14 +100,32 @@ async function loadSlash(client, path) {
         (typeof cmd.run === "function" || typeof cmd.execute === "function")
     );
 
-  client.slashCommands = new Map(
-    validSlashCommands.map((cmd) => [cmd.data.name, cmd])
-  );
-  client.slashData = validSlashCommands.map((cmd) => cmd.data.toJSON());
+  const slashMap = new Map();
+  const contextMap = new Map();
+  const slashData = [];
+
+  for (const cmd of validAppCommands) {
+    const json = typeof cmd.data.toJSON === "function" ? cmd.data.toJSON() : {};
+    const cmdName = json.name || cmd.data?.name;
+    const cmdType = json.type;
+    if (!cmdName) continue;
+
+    if (cmdType === 2 || cmdType === 3) {
+      contextMap.set(`${cmdType}:${cmdName}`, cmd);
+    } else {
+      slashMap.set(cmdName, cmd);
+    }
+    slashData.push(json);
+  }
+
+  client.slashCommands = slashMap;
+  client.contextCommands = contextMap;
+  client.slashData = slashData;
 
   const counts = getCounts(client);
-  counts.slash = validSlashCommands.length;
-  return validSlashCommands.length;
+  counts.slash = validAppCommands.length;
+  counts.context = contextMap.size;
+  return validAppCommands.length;
 }
 
 async function loadEvents(client, path) {
@@ -305,15 +323,15 @@ async function starter(client, options) {
 
     if (!pre && !command.fastUse) return;
 
+    const devId = client.owner?.id || ownerId;
     if (command.guildOnly && !message.guild) return;
     if (command.dmOnly && message.guild) return;
-    if (command.devOnly && message.author.id !== client.owner?.id) return;
+    if ((command.devOnly || command.owner) && message.author.id !== devId) return;
     if (command.ownerOnly) {
-      if (
-        message.guild &&
-        message.author.id !== (await message.guild.fetchOwner()).id
-      )
-        return;
+      const guildOwnerId =
+        message.guild?.ownerId ||
+        (message.guild ? (await message.guild.fetchOwner().catch(() => null))?.id : null);
+      if (message.guild && message.author.id !== guildOwnerId) return;
     }
 
     if (command.Permissions && Array.isArray(command.Permissions) && message.guild && message.member) {
@@ -394,42 +412,67 @@ async function starter(client, options) {
   //////////////////////////////////////////* slash run !////////////////////////////////////////////////////////
 
   client.on("interactionCreate", async (interaction) => {
-    if (!interaction.isChatInputCommand()) return;
-    if (!client.slashCommands) return;
-
-    const command = client.slashCommands.get(interaction.commandName);
-    if (!command) return;
-
-    if (command.ownerOnly) {
-      if (
-        interaction.guild &&
-        interaction.user.id !== (await interaction.guild.fetchOwner()).id
-      )
-        return interaction.reply({
-          content: "`❌` This command is restricted to the server owner only!",
-          flags: 64,
-        });
+    if (interaction.isAutocomplete?.()) {
+      const autoCmd = client.slashCommands?.get(interaction.commandName);
+      if (typeof autoCmd?.autocomplete === "function") {
+        try {
+          await autoCmd.autocomplete(interaction, client);
+        } catch (err) {
+          console.error(`❌ Error in autocomplete ${interaction.commandName}:`, err);
+        }
+      }
+      return;
     }
 
-    if (command.devOnly && interaction.user.id !== client.owner?.id) {
-      return interaction.reply({
-        content: "`❌` This command is restricted to the bot owner only!",
-        flags: 64,
-      });
+    const isContext = typeof interaction.isContextMenuCommand === "function" && interaction.isContextMenuCommand();
+    if (!interaction.isChatInputCommand() && !isContext) return;
+
+    const command = isContext
+      ? client.contextCommands?.get(`${interaction.commandType}:${interaction.commandName}`) ||
+        client.slashCommands?.get(interaction.commandName)
+      : client.slashCommands?.get(interaction.commandName);
+    if (!command) return;
+
+    const devId = client.owner?.id || ownerId;
+
+    if (command.ownerOnly) {
+      const guildOwnerId =
+        interaction.guild?.ownerId ||
+        (interaction.guild ? (await interaction.guild.fetchOwner().catch(() => null))?.id : null);
+      if (interaction.guild && interaction.user.id !== guildOwnerId)
+        return interaction
+          .reply({
+            content: "`❌` This command is restricted to the server owner only!",
+            flags: 64,
+          })
+          .catch(() => {});
+    }
+
+    if ((command.devOnly || command.owner) && interaction.user.id !== devId) {
+      return interaction
+        .reply({
+          content: "`❌` This command is restricted to the bot owner only!",
+          flags: 64,
+        })
+        .catch(() => {});
     }
 
     if (command.guildOnly && !interaction.guild) {
-      return interaction.reply({
-        content: "`❌` This command is restricted to servers only!",
-        flags: 64,
-      });
+      return interaction
+        .reply({
+          content: "`❌` This command is restricted to servers only!",
+          flags: 64,
+        })
+        .catch(() => {});
     }
 
     if (command.dmOnly && interaction.guild) {
-      return interaction.reply({
-        content: "`❌` This command is restricted to DMs only!",
-        flags: 64,
-      });
+      return interaction
+        .reply({
+          content: "`❌` This command is restricted to DMs only!",
+          flags: 64,
+        })
+        .catch(() => {});
     }
 
     if (command.Permissions && Array.isArray(command.Permissions) && interaction.guild) {
@@ -453,11 +496,13 @@ async function starter(client, options) {
         });
 
         if (!hasPermissions) {
-          return interaction.reply({
-            content:
-              "`❌` You do not have enough permissions to execute this command.",
-            flags: 64,
-          });
+          return interaction
+            .reply({
+              content:
+                "`❌` You do not have enough permissions to execute this command.",
+              flags: 64,
+            })
+            .catch(() => {});
         }
       }
     }
@@ -471,23 +516,29 @@ async function starter(client, options) {
       );
       if (blocked) {
         if (blocked.type === "user") {
-          return interaction.reply({
-            content: "`❌` You are blacklisted from using bot commands.",
-            flags: 64,
-          });
+          return interaction
+            .reply({
+              content: "`❌` You are blacklisted from using bot commands.",
+              flags: 64,
+            })
+            .catch(() => {});
         }
         if (blocked.type === "role") {
           const role = interaction.guild?.roles.cache.get(blocked.id);
-          return interaction.reply({
-            content: `\`❌\` The role **${role ? role.name : "Unknown"}** is blacklisted from using bot commands.`,
-            flags: 64,
-          });
+          return interaction
+            .reply({
+              content: `\`❌\` The role **${role ? role.name : "Unknown"}** is blacklisted from using bot commands.`,
+              flags: 64,
+            })
+            .catch(() => {});
         }
         if (blocked.type === "channel") {
-          return interaction.reply({
-            content: "`❌` This channel is blacklisted from using bot commands.",
-            flags: 64,
-          });
+          return interaction
+            .reply({
+              content: "`❌` This channel is blacklisted from using bot commands.",
+              flags: 64,
+            })
+            .catch(() => {});
         }
       }
     }
@@ -500,7 +551,7 @@ async function starter(client, options) {
         interaction.user
       );
       if (cooldown.type) {
-        return interaction.reply({ content: cooldown.text, flags: 64 });
+        return interaction.reply({ content: cooldown.text, flags: 64 }).catch(() => {});
       }
     }
 
@@ -513,15 +564,19 @@ async function starter(client, options) {
     } catch (error) {
       console.error(error);
       if (interaction.replied || interaction.deferred) {
-        await interaction.followUp({
-          content: "`❌` An error occurred while executing the command.",
-          flags: 64,
-        });
+        await interaction
+          .followUp({
+            content: "`❌` An error occurred while executing the command.",
+            flags: 64,
+          })
+          .catch(() => {});
       } else {
-        await interaction.reply({
-          content: "`❌` An error occurred while executing the command.",
-          flags: 64,
-        });
+        await interaction
+          .reply({
+            content: "`❌` An error occurred while executing the command.",
+            flags: 64,
+          })
+          .catch(() => {});
       }
     }
 
@@ -646,6 +701,7 @@ defineLazyExports(exportsObj, "../function/log", "Log System", [
   "log",
   "Log",
   "getLogConfigData",
+  "LOG_EVENT_TYPES",
 ]);
 
 defineLazyExports(exportsObj, "../function/dash", "Dashboard", ["dashboard"]);

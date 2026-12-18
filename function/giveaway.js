@@ -36,11 +36,52 @@ const activeCheckIntervals = new WeakMap();
 async function fetchGiveawayMessage(client, g) {
   const guild = client.guilds.cache.get(g.guildId);
   if (!guild) return { error: "❌ Guild not found" };
-  const channel = guild.channels.cache.get(g.channelId);
+  let channel = guild.channels.cache.get(g.channelId);
+  if (!channel && typeof guild.channels.fetch === "function") {
+    channel = await guild.channels.fetch(g.channelId).catch(() => null);
+  }
   if (!channel) return { error: "❌ No Channel found" };
   const message = await channel.messages.fetch(g.messageId).catch(() => null);
   if (!message) return { error: "❌ No Message found" };
   return { guild, channel, message };
+}
+
+async function fetchAllReactionUsers(reaction) {
+  const userIds = [];
+  let after;
+  while (true) {
+    const opts = after ? { limit: 100, after } : { limit: 100 };
+    const batch = await reaction.users.fetch(opts);
+    if (!batch || batch.size === 0) break;
+    for (const u of batch.values()) {
+      if (!u.bot) userIds.push(u.id);
+    }
+    if (batch.size < 100) break;
+    after = batch.lastKey();
+  }
+  return userIds;
+}
+
+async function filterRequiredRolesUsers(guild, userIds, requiredRoles) {
+  if (!Array.isArray(requiredRoles) || requiredRoles.length === 0) return userIds;
+  const eligible = [];
+  for (const uid of userIds) {
+    const member =
+      guild.members.cache.get(uid) ||
+      (await guild.members.fetch(uid).catch(() => null));
+    if (member && requiredRoles.some((rid) => member.roles?.cache?.has(rid))) {
+      eligible.push(uid);
+    }
+  }
+  return eligible;
+}
+
+function formatGiveawayFieldValue(prize, winnerCount, timeValue, hosterId, requiredRoles = []) {
+  const reqText =
+    Array.isArray(requiredRoles) && requiredRoles.length > 0
+      ? `\n- Required Roles: ${requiredRoles.map((r) => `<@&${r}>`).join(", ")}`
+      : "";
+  return `- Prize: ${prize}\n- Winner(s) : ${winnerCount}\n- Time : ${timeValue}\n- Hosted By : <@${hosterId}>${reqText}`;
 }
 
 ////////////////////////////////* Start Giveaway 🎬
@@ -48,7 +89,8 @@ async function fetchGiveawayMessage(client, g) {
 async function Gstart({
   context,
   endTime,
-  winers: winnerCount,
+  winners,
+  winers,
   channelId,
   prize,
   embed: {
@@ -76,6 +118,7 @@ async function Gstart({
   } = {},
   requirements: { requiredRoles = [] } = {},
 }) {
+  let winnerCount = winners ?? winers;
   if (!winnerCount) winnerCount = 1;
   if (!endTime) return { error: "End time is required." };
   if (!channelId) return { error: "Channel ID is required." };
@@ -127,7 +170,10 @@ async function Gstart({
     inline: true,
   });
 
-  const channel = context.guild?.channels.cache.get(channelId);
+  let channel = context.guild?.channels.cache.get(channelId);
+  if (!channel && typeof context.guild?.channels?.fetch === "function") {
+    channel = await context.guild.channels.fetch(channelId).catch(() => null);
+  }
   if (!channel) return { error: "❌ No Channel found" };
 
   try {
@@ -241,18 +287,18 @@ async function giveaway_end(client, g, type) {
     );
     return found;
   }
-  const { message } = found;
+  const { guild, message } = found;
 
   try {
     let users_id = [];
     if (g.reaction === "reaction") {
       const reaction = message.reactions.cache.first();
       if (reaction) {
-        const users = await reaction.users.fetch();
-        users_id = users.filter((u) => !u.bot).map((u) => u.id);
+        users_id = await fetchAllReactionUsers(reaction);
+        users_id = await filterRequiredRolesUsers(guild, users_id, g.requiredRoles);
       }
     } else {
-      users_id = g.users || [];
+      users_id = await filterRequiredRolesUsers(guild, g.users || [], g.requiredRoles);
     }
 
     if (!users_id.length) {
@@ -296,18 +342,18 @@ async function Greroll(client, messageId) {
 
   const found = await fetchGiveawayMessage(client, g);
   if (found.error) return found;
-  const { message } = found;
+  const { guild, message } = found;
 
   try {
     let users_id = [];
     if (g.reaction === "reaction") {
       const reaction = message.reactions.cache.first();
       if (reaction) {
-        const users = await reaction.users.fetch();
-        users_id = users.filter((u) => !u.bot).map((u) => u.id);
+        users_id = await fetchAllReactionUsers(reaction);
+        users_id = await filterRequiredRolesUsers(guild, users_id, g.requiredRoles);
       }
     } else {
-      users_id = g.users || [];
+      users_id = await filterRequiredRolesUsers(guild, g.users || [], g.requiredRoles);
     }
 
     if (!users_id.length) {
@@ -383,10 +429,16 @@ async function Gpause(client, messageId) {
 
   const embed0 = message.embeds?.[0];
   if (embed0?.data?.fields) {
-    const field = embed0.data.fields.find((f) => f.name === "🎉 Giveaway");
-    if (field) {
-      field.value = `- Prize: ${g.prize}\n- Winner(s): ${g.winnerCount}\n- Time : Paused ⏸️\n- Hosted By : <@${g.hoster}>`;
-      await message.edit({ embeds: [embed0] }).catch(() => {});
+    const updatedEmbed = EmbedBuilder.from(embed0);
+    const fields = [...(updatedEmbed.data.fields || [])];
+    const idx = fields.findIndex((f) => f.name === "🎉 Giveaway");
+    if (idx !== -1) {
+      fields[idx] = {
+        ...fields[idx],
+        value: formatGiveawayFieldValue(g.prize, g.winnerCount, "Paused ⏸️", g.hoster, g.requiredRoles),
+      };
+      updatedEmbed.setFields(fields);
+      await message.edit({ embeds: [updatedEmbed] }).catch(() => {});
     }
   }
 
@@ -415,12 +467,16 @@ async function Gresume(client, messageId) {
 
   const embed0 = message.embeds?.[0];
   if (embed0?.data?.fields) {
-    const field = embed0.data.fields.find((f) => f.name === "🎉 Giveaway");
-    if (field) {
-      field.value = `- Prize: ${g.prize}\n- Winner(s): ${g.winnerCount}\n- Time : <t:${Math.floor(
-        time / 1000,
-      )}:R>\n- Hosted By : <@${g.hoster}>`;
-      await message.edit({ embeds: [embed0] }).catch(() => {});
+    const updatedEmbed = EmbedBuilder.from(embed0);
+    const fields = [...(updatedEmbed.data.fields || [])];
+    const idx = fields.findIndex((f) => f.name === "🎉 Giveaway");
+    if (idx !== -1) {
+      fields[idx] = {
+        ...fields[idx],
+        value: formatGiveawayFieldValue(g.prize, g.winnerCount, `<t:${Math.floor(time / 1000)}:R>`, g.hoster, g.requiredRoles),
+      };
+      updatedEmbed.setFields(fields);
+      await message.edit({ embeds: [updatedEmbed] }).catch(() => {});
     }
   }
 
@@ -506,12 +562,16 @@ async function GaddTime(messageId, client, time) {
 
   const embed0 = message.embeds?.[0];
   if (embed0?.data?.fields) {
-    const field = embed0.data.fields.find((f) => f.name === "🎉 Giveaway");
-    if (field) {
-      field.value = `- Prize: ${g.prize}\n- Winner(s): ${g.winnerCount}\n- Time : <t:${Math.floor(
-        finalTime / 1000,
-      )}:R>\n- Hosted By : <@${g.hoster}>`;
-      await message.edit({ embeds: [embed0] }).catch(() => {});
+    const updatedEmbed = EmbedBuilder.from(embed0);
+    const fields = [...(updatedEmbed.data.fields || [])];
+    const idx = fields.findIndex((f) => f.name === "🎉 Giveaway");
+    if (idx !== -1) {
+      fields[idx] = {
+        ...fields[idx],
+        value: formatGiveawayFieldValue(g.prize, g.winnerCount, `<t:${Math.floor(finalTime / 1000)}:R>`, g.hoster, g.requiredRoles),
+      };
+      updatedEmbed.setFields(fields);
+      await message.edit({ embeds: [updatedEmbed] }).catch(() => {});
     }
   }
 
@@ -537,12 +597,16 @@ async function GremoveTime(messageId, client, time) {
 
   const embed0 = message.embeds?.[0];
   if (embed0?.data?.fields) {
-    const field = embed0.data.fields.find((f) => f.name === "🎉 Giveaway");
-    if (field) {
-      field.value = `- Prize: ${g.prize}\n- Winner(s): ${g.winnerCount}\n- Time : <t:${Math.floor(
-        finalTime / 1000,
-      )}:R>\n- Hosted By : <@${g.hoster}>`;
-      await message.edit({ embeds: [embed0] }).catch(() => {});
+    const updatedEmbed = EmbedBuilder.from(embed0);
+    const fields = [...(updatedEmbed.data.fields || [])];
+    const idx = fields.findIndex((f) => f.name === "🎉 Giveaway");
+    if (idx !== -1) {
+      fields[idx] = {
+        ...fields[idx],
+        value: formatGiveawayFieldValue(g.prize, g.winnerCount, `<t:${Math.floor(finalTime / 1000)}:R>`, g.hoster, g.requiredRoles),
+      };
+      updatedEmbed.setFields(fields);
+      await message.edit({ embeds: [updatedEmbed] }).catch(() => {});
     }
   }
 

@@ -12,29 +12,42 @@ function tryLoad(modPath) {
   }
 }
 
-const LOG_EVENT_TYPES = [
+const FALLBACK_LOG_EVENT_TYPES = [
   { value: "messageDelete", ar: "حذف رسالة", en: "Message Delete", icon: "trash" },
   { value: "messageUpdate", ar: "تعديل رسالة", en: "Message Edit", icon: "edit" },
+  { value: "messageDeleteBulk", ar: "حذف جماعي للرسائل", en: "Bulk Message Delete", icon: "layers" },
   { value: "channelCreate", ar: "إنشاء قناة", en: "Channel Create", icon: "plus" },
   { value: "channelDelete", ar: "حذف قناة", en: "Channel Delete", icon: "minus" },
   { value: "channelUpdate", ar: "تعديل قناة", en: "Channel Update", icon: "sliders" },
+  { value: "threadCreate", ar: "إنشاء ثريد", en: "Thread Create", icon: "message-square" },
+  { value: "threadDelete", ar: "حذف ثريد", en: "Thread Delete", icon: "trash" },
+  { value: "threadUpdate", ar: "تعديل ثريد", en: "Thread Update", icon: "edit" },
   { value: "guildMemberAdd", ar: "انضمام عضو", en: "Member Join", icon: "user-plus" },
   { value: "guildMemberRemove", ar: "مغادرة/طرد عضو", en: "Member Leave/Kick", icon: "user-minus" },
+  { value: "guildMemberUpdate", ar: "تحديث عضو (رتب/تايم أوت/لقب)", en: "Member Update (Roles/Timeout/Nick)", icon: "users" },
   { value: "guildBanAdd", ar: "حظر عضو", en: "Member Ban", icon: "ban" },
   { value: "guildBanRemove", ar: "رفع الحظر", en: "Member Unban", icon: "check" },
   { value: "roleCreate", ar: "إنشاء رتبة", en: "Role Create", icon: "shield" },
   { value: "roleDelete", ar: "حذف رتبة", en: "Role Delete", icon: "shield-off" },
   { value: "roleUpdate", ar: "تعديل رتبة", en: "Role Update", icon: "shield-edit" },
-  { value: "guildMemberUpdate", ar: "تغيير رتب عضو", en: "Member Roles Update", icon: "users" },
+  { value: "guildUpdate", ar: "تعديل إعدادات السيرفر", en: "Server Update", icon: "settings" },
   { value: "voiceStateUpdate", ar: "نشاط صوتي", en: "Voice Activity", icon: "mic" },
+  { value: "autoModerationActionExecution", ar: "تنفيذ AutoMod", en: "AutoMod Action", icon: "shield-alert" },
+  { value: "autoModerationRule", ar: "قواعد AutoMod", en: "AutoMod Rules", icon: "shield" },
+  { value: "webhooksUpdate", ar: "تحديث الويبهوكات", en: "Webhooks Update", icon: "webhook" },
   { value: "inviteCreate", ar: "إنشاء دعوة", en: "Invite Create", icon: "link" },
+  { value: "inviteDelete", ar: "حذف دعوة", en: "Invite Delete", icon: "unlink" },
+  { value: "scheduledEvent", ar: "فعاليات السيرفر", en: "Scheduled Events", icon: "calendar" },
   { value: "emojiCreate", ar: "إضافة إيموجي", en: "Emoji Create", icon: "smile" },
   { value: "emojiDelete", ar: "حذف إيموجي", en: "Emoji Delete", icon: "frown" },
   { value: "emojiUpdate", ar: "تعديل إيموجي", en: "Emoji Update", icon: "refresh" },
   { value: "stickerCreate", ar: "إضافة ستيكر", en: "Sticker Create", icon: "star" },
   { value: "stickerDelete", ar: "حذف ستيكر", en: "Sticker Delete", icon: "x" },
   { value: "stickerUpdate", ar: "تعديل ستيكر", en: "Sticker Update", icon: "edit" },
+  { value: "soundboardUpdate", ar: "أصوات الساوندبورد", en: "Soundboard Sounds", icon: "volume-2" },
 ];
+
+const LOG_EVENT_TYPES = tryLoad("./log")?.LOG_EVENT_TYPES || FALLBACK_LOG_EVENT_TYPES;
 
 const ALLOWED_LOG_EVENTS = new Set(LOG_EVENT_TYPES.map((e) => e.value));
 const ALLOWED_BL_TYPES = new Set(["user", "role", "channel"]);

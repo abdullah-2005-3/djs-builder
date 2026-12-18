@@ -1,7 +1,7 @@
 {
   "name": "djs-builder",
-  "version": "0.8.1",
-  "note": "🚀 Major Update v0.8.1!\n\n- 🧩 Full Discord.js v14.28.1 Modals & Components v2 (RadioGroup, Checkbox, CheckboxGroup, Multi-FileUpload, MentionableSelect, Multi-Container, Spoiler & Multi-Text Sections)\n- ⚡ Zero-Dependency Dashboard (no Express/Passport/EJS!) + Brand New Bilingual AR/EN UI\n- 🛡️ Full Dashboard Security Hardening (Strict Admin-Only BigInt RBAC, CSRF, HttpOnly, Zero XSS)\n- 🪶 True Lazy Loading & Removed unused dependencies (lodash, axios, express, passport, ejs)\n- 🛠️ Fixed Level, Giveaway, Log, Blacklist, SelectMenu min/max & Multi-Bot bugs + MongoDB indexes\n\n- <:npm:1107014411375353968> Learn more on [NPM](https://www.npmjs.com/package/djs-builder)\n- <:Discord:906936109114753024> DISCORD SERVER : [LINK](https://discord.gg/myRzt9XCh2)",
+  "version": "0.8.2",
+  "note": "🚀 Major Update v0.8.2!\n\n- 🛡️ Complete Logging System Rebuild (Components v2 Only, 32 Discord.js v14.28.1 Events + Hybrid 80MB RAM-Capped MediaGallery Image Archiver)\n- ⚡ Hybrid Gateway Audit Log Cache (GuildAuditLogEntryCreate = 0 REST calls) + Native Invite Tracker (removed discord-inviter, moved mongoose to optional peerDependencies)\n- ⚙️ Handler & Core Fixes: Context Menu Commands + Autocomplete + owner:true support, Components v2 AntiCrash & cmd_log, fixed CreateComponents(false) button/menu nesting & Wait(modalId)\n- 🏆 Level In-Memory Cooldown Cache (saves 70-90% DB queries) & Giveaway >100-user Reaction Pagination + requiredRoles + winners alias\n\n- <:npm:1107014411375353968> Learn more on [NPM](https://www.npmjs.com/package/djs-builder)\n- <:GitHub:1583460648036077749> GITHUB REPO : [LINK](https://github.com/abdullah-2005-3/djs-builder)\n- <:Discord:906936109114753024> DISCORD SERVER : [LINK](https://discord.gg/myRzt9XCh2)",
   "description": "🎉 Ultra-lightweight Discord.js v14 toolkit: Handler, Components v2, Modals, Zero-Dep Dashboard, Levels, Logging & Giveaways! 🥏",
   "main": "handler/starter.js",
   "types": "index.d.ts",
@@ -11,12 +11,14 @@
     "dashboard/",
     "index.d.ts",
     "README.md",
+    "LICENSE",
     "package.json"
   ],
   "engines": {
     "node": ">=18.0.0"
   },
   "author": "Abdullah",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/abdullah-2005-3/djs-builder.git"
@@ -31,13 +33,15 @@
   ],
   "dependencies": {
     "chalk": "^4.1.2",
-    "cli-table3": "^0.6.5",
-    "discord-inviter": "^0.9.3"
+    "cli-table3": "^0.6.5"
   },
   "peerDependencies": {
-    "discord.js": "^14.0.0"
+    "discord.js": "^14.0.0",
+    "mongoose": ">=7.0.0"
   },
-  "optionalDependencies": {
-    "mongoose": "^8.18.0"
+  "peerDependenciesMeta": {
+    "mongoose": {
+      "optional": true
+    }
   }
 }

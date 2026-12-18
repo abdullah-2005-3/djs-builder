@@ -21,7 +21,7 @@ Boost your Discord bot development with ease, speed, and all-in-one features —
 1. 🎯 [Starter](#-starter) – Initialize your bot with commands, events, presence, anti-crash, DB & dashboard.
 2. ⚙️ [UI Utilities & Functions](#%EF%B8%8F-ui-utilities--functions) – `CreateRow`, `CreateBar`, `CreateModal`, `CreateComponents`, `Wait`, and `GetUser`.
 3. 🏆 [Level System](#-level-system) – Automatic XP, curves, role rewards, leaderboards & fast rank lookup.
-4. 🛡️ [Logging System](#%EF%B8%8F-logging-system) – Track 21 server events (Code Mode or MongoDB Mode).
+4. 🛡️ [Logging System](#%EF%B8%8F-logging-system) – Track 32 Discord.js v14.28.1 events with Components v2 cards, Gateway Audit Cache & Built-in Invite Tracker.
 5. 🎉 [Giveaway System](#-giveaway-system) – Buttons & reactions, pause/resume, fair Fisher-Yates draws & rerolls.
 6. 🚫 [Blacklist System](#-blacklist-system) – Block users, roles & channels in one fast query.
 7. 🔄 [Hot Reloading](#-hot-reloading) – Reload commands & events without restarting your bot.
@@ -41,7 +41,7 @@ The **`starter`** function is the ultimate initializer for your Discord bot 🤖
 - **🧰 Event handler loader in one line 🎉**
 - **⚠️ Anti-crash system with automatic webhook reporting 📃**
 - **🔋 MongoDB connection support (works even when `terminal: false`) 📥**
-- **📑 Non-blocking command logger for both Slash and Prefix commands 🧭**
+- **📑 Non-blocking Components v2 command logger for Slash, Context Menu, and Prefix commands 🧭**
 - **💡 Supports custom prefixes per guild and cooldowns ⏳**
 - **🔼 Automatic update checker for `djs-builder` 📦**
 
@@ -131,10 +131,11 @@ starter(client, starterOptions);
 ```
 
 ### 📌 What `starter` Provides on `client`
-- **`client.files`** — Loaded counts: `{ prefix, slash, events }` 📊.
+- **`client.files`** — Loaded counts: `{ prefix, slash, context, events }` 📊.
+- **`client.contextCommands`** — Loaded User & Message Context Menu commands (`"2:name"` / `"3:name"`) 🖱️.
 - **`client.owner`** — Fetched `User` object for `ownerId` 👤.
 - **`client.djsOptions`** — Stored config used by `reload()` and internal helpers 🛠️.
-- **Anti-Crash** — Safely catches `unhandledRejection`, `uncaughtException`, `uncaughtExceptionMonitor`, and `warning` (deduplicated for multi-bot setups) 🛡️.
+- **Anti-Crash** — Safely catches `unhandledRejection`, `uncaughtException`, and `warning` and posts sleek **Components v2** reports to your webhook (deduplicated for multi-bot setups) 🛡️.
 
 </details>
 
@@ -344,11 +345,12 @@ await channel.send({ components, flags: [32768] });
 ```js
 const { Wait, GetUser } = require("djs-builder");
 
-// ⏰ Wait for message, interaction, or both
+// ⏰ Wait for message, interaction, or a specific modal submit
 const reply = await Wait({
   context: message,
   userId: message.author.id, // null to accept anyone
   type: "both", // "message" | "interaction" | "both"
+  modalId: "my_modal_id", // optional: only capture this modal customId
   time: 30000, // timeout in ms
 });
 
@@ -495,13 +497,14 @@ await resetGuild("GUILD_ID");
 
 ## 🛡️ Logging System
 
-Track **21 Discord server events** with rich embeds, exact Audit Log executor lookup, invite tracking, and isolated Multi-Bot config 🛡️.
+Track **32 Discord.js v14.28.1 server events** with modern **Components v2** cards, zero-REST Gateway Audit Log caching (`GuildAuditLogEntryCreate`), a built-in zero-dependency Invite Tracker, and isolated Multi-Bot config 🛡️.
 
 **Features:**
-- **🪶 Zero-Database Code Mode — works without MongoDB! ⚡**
-- **🗄️ Optional MongoDB Mode — live editing from Web Dashboard & Slash Commands 🎛️**
-- **🎨 Custom channels, custom embed colors & event toggles per guild ✨**
-- **🤖 Multi-Bot safe via per-client `WeakMap` isolation 🔒**
+- **🧩 Native Components v2 Cards — sleek containers, thumbnails, safe `allowedMentions`, & `File` transcripts for bulk deletes! ✨**
+- **⚡ Hybrid Gateway Audit Log Engine — instant `GuildAuditLogEntryCreate` cache (0 REST calls) with smart fallback + `reason` support 🔍**
+- **🎟️ Built-in Native Invite Tracker — supports normal, single-use, Vanity URL & Bot invites (zero external deps!) 🚀**
+- **🪶 Zero-Database Code Mode OR MongoDB Mode — live editing from Web Dashboard & Slash Commands 🎛️**
+- **🛡️ Smart Filters — `ignoreBots`, `ignoreChannels`, `ignoreRoles`, `trackInvites`, `archiveImages` (`80 MB` cap) & duplicate-init guard 🔒**
 
 ### ⚡ Fast Setup
 
@@ -513,7 +516,7 @@ client.once("clientReady", () => {
     Data: [
       {
         guildId: "YOUR_GUILD_ID", // 🏠 Target server ID
-        channelId: "LOG_CHANNEL_ID", // 💬 Channel to send logs to (No MongoDB needed!)
+        channelId: "LOG_CHANNEL_ID", // 💬 Channel to send Components v2 logs to (No MongoDB needed!)
       },
     ],
   });
@@ -521,9 +524,9 @@ client.once("clientReady", () => {
 ```
 
 <details>
-<summary><kbd><strong>🔽 CLICK TO EXPAND</strong></kbd> &nbsp;<strong>🛡️ Advanced Modes, Custom Channels/Colors &amp; All 21 Events</strong></summary>
+<summary><kbd><strong>🔽 CLICK TO EXPAND</strong></kbd> &nbsp;<strong>🛡️ Advanced Modes, Filters, Custom Channels/Colors &amp; All 32 Events</strong></summary>
 
-**Custom Channels, Colors & Disabled Events (Code Mode):**
+**Custom Channels, Colors, Filters & Disabled Events (Code Mode):**
 ```js
 const { log } = require("djs-builder");
 
@@ -535,13 +538,20 @@ client.once("clientReady", async () => {
         channelId: "DEFAULT_LOG_CHANNEL_ID",
         channels: {
           messageDelete: "MSG_LOG_CHANNEL_ID",
+          messageDeleteBulk: "MSG_LOG_CHANNEL_ID",
           voiceStateUpdate: "VOICE_LOG_CHANNEL_ID",
         },
         colors: {
-          messageDelete: "#ff0000",
-          guildMemberAdd: "#10b981",
+          messageDelete: "#ef4444",
+          guildMemberAdd: "#22c55e",
         },
-        disable: ["emojiUpdate"],
+        disable: ["emojiUpdate", "soundboardUpdate"],
+        ignoreBots: true,
+        ignoreChannels: ["SPAM_CHANNEL_ID"],
+        ignoreRoles: ["IGNORED_ROLE_ID"],
+        trackInvites: true,
+        archiveImages: true, // Hybrid MediaGallery archiving (falls back to URL if RAM cap hit)
+        maxImageMemoryMB: 80, // Strict 80 MB global in-flight RAM cap for deleted images
       },
     ],
   });
@@ -553,15 +563,17 @@ client.once("clientReady", async () => {
 await log(client, { database: true }); // Requires MongoDB connection
 ```
 
-### 📋 Supported Event Types (21 Events)
+### 📋 Supported Event Types (32 Events — Discord.js v14.28.1)
 | Category | Event Names |
 | :--- | :--- |
-| **Messages** | `messageDelete`, `messageUpdate` |
-| **Channels** | `channelCreate`, `channelDelete`, `channelUpdate` |
-| **Members** | `guildMemberAdd` (invite tracker), `guildMemberRemove` (kick/leave), `guildMemberUpdate`, `guildBanAdd`, `guildBanRemove` |
-| **Roles** | `roleCreate`, `roleDelete`, `roleUpdate` |
-| **Voice & Invites** | `voiceStateUpdate`, `inviteCreate` |
-| **Emojis & Stickers** | `emojiCreate`, `emojiDelete`, `emojiUpdate`, `stickerCreate`, `stickerDelete`, `stickerUpdate` |
+| **Messages (3)** | `messageDelete` (attachments/stickers), `messageUpdate` (jump button), `messageDeleteBulk` (attached `.txt` File component) |
+| **Channels & Threads (6)** | `channelCreate`, `channelDelete`, `channelUpdate` (role/member overwrites + topic/slowmode), `threadCreate`, `threadDelete`, `threadUpdate` |
+| **Members & Moderation (5)** | `guildMemberAdd` (native invite tracker), `guildMemberRemove` (kick/leave, deduped from bans), `guildMemberUpdate` (roles + timeout + nickname), `guildBanAdd`, `guildBanRemove` |
+| **Roles & Server (4)** | `roleCreate`, `roleDelete`, `roleUpdate` (Bitfield diff), `guildUpdate` |
+| **Voice (1)** | `voiceStateUpdate` (join, leave, move, admin disconnect/move, server mute/deaf) |
+| **AutoMod & Webhooks (3)** | `autoModerationActionExecution`, `autoModerationRule`, `webhooksUpdate` |
+| **Invites & Events (3)** | `inviteCreate`, `inviteDelete`, `scheduledEvent` |
+| **Emojis, Stickers & Soundboard (7)** | `emojiCreate`, `emojiDelete`, `emojiUpdate`, `stickerCreate`, `stickerDelete`, `stickerUpdate`, `soundboardUpdate` |
 
 > 🛠️ **Complete `/log` Slash Command & Direct `Log` Model Guide:** [docs/logging-command.md](https://github.com/abdullah-2005-3/djs-builder/blob/main/docs/logging-command.md)
 
@@ -593,7 +605,7 @@ client.once("clientReady", () => Gcheck(client));
 await Gstart({
   context: interaction, // 📩 Interaction or Message object
   prize: "Discord Nitro", // 🎁 Giveaway prize
-  winers: 1, // 🏆 Number of winners
+  winners: 1, // 🏆 Number of winners (also accepts legacy "winers")
   endTime: Date.now() + 60 * 60 * 1000, // ⏱️ End timestamp (1 hour from now)
   channelId: interaction.channel.id, // 💬 Channel to post in
   reaction: { type: "button", emoji: "🎉", label: "Enter", style: 1 }, // 🔘 Button or reaction entry
@@ -756,13 +768,14 @@ module.exports = {
 | `name` | `string` | Prefix | Command trigger name |
 | `aliases` | `string[]` | Prefix | Alternative trigger names |
 | `fastUse` | `boolean` | Prefix | Allow running without prefix |
-| `data` | `SlashCommandBuilder` | Slash | Slash command definition |
-| `run` / `execute` | `Function` | Both | Prefix: `(client, message, args)` · Slash: `(interaction, client)` |
+| `data` | `SlashCommandBuilder` / `ContextMenuCommandBuilder` | Slash / Context | Slash or Context Menu command definition |
+| `run` / `execute` | `Function` | Both | Prefix: `(client, message, args)` · Slash/Context: `(interaction, client)` |
+| `autocomplete` | `Function` | Slash | Optional `(interaction, client)` handler invoked automatically on autocomplete 🔍 |
 | `cooldown` | `number` | Both | Cooldown in seconds ⏱️ |
 | `Permissions` | `string[]` | Both | Required Discord permissions (e.g., `["Administrator"]`) 🛡️ |
 | `Blacklist` | `boolean` | Both | Auto-check MongoDB blacklist before executing 🚫 |
-| `ownerOnly` | `boolean` | Both | Server owner only 👑 |
-| `devOnly` | `boolean` | Both | Bot owner (`ownerId`) only 🔧 |
+| `ownerOnly` | `boolean` | Both | Server owner only (instant `guild.ownerId` check) 👑 |
+| `devOnly` / `owner` | `boolean` | Both | Bot owner (`ownerId`) only 🔧 |
 | `guildOnly` / `dmOnly` | `boolean` | Both | Restrict to guilds or DMs 🏠 |
 
 ### ⚡ Event Options
@@ -785,7 +798,7 @@ A **Zero-Dependency, Cosmic Dark, Bilingual (Arabic RTL ⇄ English LTR) Admin C
 - **🌍 Instant Bilingual Switcher — Arabic (RTL) & English (LTR) with Cosmic UI 🎨**
 - **🔐 Strict Admin-Only Security — 64-bit `BigInt` RBAC (`Administrator` / `ManageGuild`), CSRF tokens, OAuth2 `state` & Zero XSS 🛡️**
 - **👑 Owner-Only Controls — Bot Management & Global Blacklist locked strictly to `ownerId` & `admins` 🔒**
-- **📊 Complete Modules — Landing Page, Guild Picker, Overview, Commands Explorer, Levels, Logs (21 events), Giveaways & Blacklist 🎛️**
+- **📊 Complete Modules — Landing Page, Guild Picker, Overview, Commands Explorer, Levels, Logs (32 events), Giveaways & Blacklist 🎛️**
 
 ### ⚡ Fast Setup
 

@@ -77,6 +77,7 @@ async function Wait({
   type = "both",
   time = 60000,
   message_Wait = null,
+  modalId = null,
 }) {
   const channel = context.channel;
   if (!channel) throw new Error("context must contain a valid channel.");
@@ -130,6 +131,7 @@ async function Wait({
 
       const modalListener = (i) => {
         if (!i.isModalSubmit()) return;
+        if (modalId && i.customId !== modalId) return;
         if (userId && i.user.id !== userId) return;
         cleanup();
         resolve(i);
@@ -145,6 +147,7 @@ async function Wait({
         cleanup();
         resolve(null);
       }, time);
+      if (typeof timer.unref === "function") timer.unref();
 
       function cleanup() {
         collectors.forEach((c) => c.stop?.());
@@ -290,7 +293,11 @@ function CreateRow(components, rowOnly = false) {
 
 async function CreateModal(options) {
   const { id, title, components } = options;
-  const modal = new ModalBuilder().setCustomId(id).setTitle(title);
+  const clamp = (v, max) => {
+    const s = String(v ?? "");
+    return s.length > max ? s.slice(0, max) : s;
+  };
+  const modal = new ModalBuilder().setCustomId(id).setTitle(clamp(title, 45));
 
   for (const com of components) {
     if (com.type === "textInput") {
@@ -307,15 +314,15 @@ async function CreateModal(options) {
           value,
         } = component;
         const input = new TextInputBuilder().setCustomId(id).setStyle(style);
-        if (placeholder) input.setPlaceholder(placeholder);
+        if (placeholder) input.setPlaceholder(clamp(placeholder, 100));
         if (required !== undefined) input.setRequired(required);
         if (minLength) input.setMinLength(minLength);
         if (maxLength) input.setMaxLength(maxLength);
-        if (value) input.setValue(value);
+        if (value) input.setValue(clamp(value, 4000));
         const actionRow = new LabelBuilder()
-          .setLabel(label)
+          .setLabel(clamp(label, 45))
           .setTextInputComponent(input);
-        if (description) actionRow.setDescription(description);
+        if (description) actionRow.setDescription(clamp(description, 100));
 
         modal.addLabelComponents(actionRow);
       }
@@ -333,7 +340,7 @@ async function CreateModal(options) {
       );
 
       const menu = new LabelBuilder().setLabel(
-        options.mine_label || options.label_title || "Select an option",
+        clamp(options.mine_label || options.label_title || "Select an option", 45),
       );
       if (type === "string") {
         menu.setStringSelectMenuComponent(selectMenu);
@@ -347,7 +354,7 @@ async function CreateModal(options) {
         menu.setMentionableSelectMenuComponent(selectMenu);
       }
       if (options.mine_description)
-        menu.setDescription(options.mine_description);
+        menu.setDescription(clamp(options.mine_description, 100));
 
       modal.addLabelComponents(menu);
     } else if (com.type === "file") {
@@ -363,8 +370,8 @@ async function CreateModal(options) {
         fileTypes,
       } = com.components;
 
-      const fileUpload = new LabelBuilder().setLabel(label);
-      if (description) fileUpload.setDescription(description);
+      const fileUpload = new LabelBuilder().setLabel(clamp(label, 45));
+      if (description) fileUpload.setDescription(clamp(description, 100));
 
       const uploader = new FileUploadBuilder()
         .setCustomId(id)
@@ -394,18 +401,18 @@ async function CreateModal(options) {
 
       const builtOpts = radioOpts.map((o) => {
         const opt = new RadioGroupOptionBuilder()
-          .setLabel(o.label)
-          .setValue(String(o.value));
-        if (o.description) opt.setDescription(o.description);
+          .setLabel(clamp(o.label, 100))
+          .setValue(clamp(o.value, 100));
+        if (o.description) opt.setDescription(clamp(o.description, 100));
         if (o.default) opt.setDefault(true);
         return opt;
       });
       if (builtOpts.length) radio.addOptions(...builtOpts);
 
       const wrapper = new LabelBuilder()
-        .setLabel(label)
+        .setLabel(clamp(label, 45))
         .setRadioGroupComponent(radio);
-      if (description) wrapper.setDescription(description);
+      if (description) wrapper.setDescription(clamp(description, 100));
 
       modal.addLabelComponents(wrapper);
     } else if (com.type === "checkboxGroup") {
@@ -430,18 +437,18 @@ async function CreateModal(options) {
 
       const builtOpts = cbOpts.map((o) => {
         const opt = new CheckboxGroupOptionBuilder()
-          .setLabel(o.label)
-          .setValue(String(o.value));
-        if (o.description) opt.setDescription(o.description);
+          .setLabel(clamp(o.label, 100))
+          .setValue(clamp(o.value, 100));
+        if (o.description) opt.setDescription(clamp(o.description, 100));
         if (o.default) opt.setDefault(true);
         return opt;
       });
       if (builtOpts.length) group.addOptions(...builtOpts);
 
       const wrapper = new LabelBuilder()
-        .setLabel(label)
+        .setLabel(clamp(label, 45))
         .setCheckboxGroupComponent(group);
-      if (description) wrapper.setDescription(description);
+      if (description) wrapper.setDescription(clamp(description, 100));
 
       modal.addLabelComponents(wrapper);
     } else if (com.type === "checkbox") {
@@ -454,14 +461,14 @@ async function CreateModal(options) {
 
       const cb = new CheckboxBuilder().setCustomId(id).setDefault(Boolean(isDefault));
       const wrapper = new LabelBuilder()
-        .setLabel(label)
+        .setLabel(clamp(label, 45))
         .setCheckboxComponent(cb);
-      if (description) wrapper.setDescription(description);
+      if (description) wrapper.setDescription(clamp(description, 100));
 
       modal.addLabelComponents(wrapper);
     } else if (com.type === "text") {
       const { content } = com.components;
-      const text = new TextDisplayBuilder().setContent(content);
+      const text = new TextDisplayBuilder().setContent(clamp(content, 4000));
 
       modal.addTextDisplayComponents(text);
     }
@@ -550,7 +557,7 @@ async function CreateComponents(container, components) {
       if (container === true) {
         result.addActionRowComponents(but);
       } else {
-        result.push(but);
+        result.push(...but);
       }
     } else if (item.type === "menu") {
       const menu_type = item.components.type;
@@ -565,7 +572,7 @@ async function CreateComponents(container, components) {
       if (container === true) {
         result.addActionRowComponents(menu);
       } else {
-        result.push(menu);
+        result.push(...menu);
       }
     } else if (item.type === "section") {
       const section = new SectionBuilder();
@@ -644,7 +651,8 @@ async function GetUser(message) {
   let new_args = args;
 
   if (!user && args[0] && message.guild) {
-    const userId = args[0];
+    const idMatch = args[0].match(/^(?:<@!?)?(\d{17,22})>?$/);
+    const userId = idMatch ? idMatch[1] : args[0];
     user = await message.guild.members.fetch(userId).catch(() => null);
     new_args = args.slice(1);
   }

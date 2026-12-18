@@ -1,8 +1,21 @@
-const { EmbedBuilder, WebhookClient } = require("discord.js");
+const {
+  WebhookClient,
+  MessageFlags,
+  ButtonStyle,
+  ContainerBuilder,
+  SectionBuilder,
+  ThumbnailBuilder,
+  TextDisplayBuilder,
+  SeparatorBuilder,
+  ActionRowBuilder,
+  ButtonBuilder,
+} = require("discord.js");
 const Table = require("cli-table3");
 const chalk = require("chalk");
 const path = require("path");
 const fs = require("fs");
+
+const V2_FLAG = MessageFlags?.IsComponentsV2 ?? 32768;
 
 async function cooldowns(client, name, time, user) {
   const cooldownKey = `${name}_${user.id}`;
@@ -23,7 +36,8 @@ async function cooldowns(client, name, time, user) {
 
   client.cooldowns.set(cooldownKey, now + time * 1000);
 
-  setTimeout(() => client.cooldowns.delete(cooldownKey), time * 1000);
+  const cooldownTimer = setTimeout(() => client.cooldowns.delete(cooldownKey), time * 1000);
+  if (typeof cooldownTimer.unref === "function") cooldownTimer.unref();
 
   return {
     type: false,
@@ -196,18 +210,9 @@ async function set_anticrash(data) {
   const crash = new WebhookClient({ url: webhookURL });
 
   const types = {
-    error: {
-      title: "❌ Error",
-      color: "Red",
-    },
-    warn: {
-      title: "⚠️ Warning",
-      color: "Yellow",
-    },
-    info: {
-      title: "ℹ️ Info",
-      color: "Blue",
-    },
+    error: { title: "❌ Error", color: 0xef4444 },
+    warn: { title: "⚠️ Warning", color: 0xf59e0b },
+    info: { title: "ℹ️ Info", color: 0x3b82f6 },
   };
 
   const send = async (error, type = "info") => {
@@ -217,18 +222,31 @@ async function set_anticrash(data) {
         : typeof error === "object"
           ? JSON.stringify(error, null, 2)
           : String(error);
-    const truncated = raw.length > 3800 ? raw.slice(0, 3800) + "\n... (truncated)" : raw;
+    const truncated = raw.length > 3500 ? raw.slice(0, 3500) + "\n... (truncated)" : raw;
+    const meta = types[type] || types.info;
 
-    const embed = new EmbedBuilder()
-      .setTitle(types[type].title)
-      .setDescription(`\`\`\`\n${truncated}\n\`\`\``)
-      .setColor(types[type].color)
-      .setTimestamp();
+    const container = new ContainerBuilder()
+      .setAccentColor(meta.color)
+      .addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(
+          `### ${meta.title}${id ? ` — <@${id}>` : ""}`,
+        ),
+      )
+      .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(1))
+      .addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(`\`\`\`js\n${truncated}\n\`\`\``),
+      )
+      .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(1))
+      .addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(`-# <t:${Math.floor(Date.now() / 1000)}:R>`),
+      );
 
     try {
       await crash.send({
-        content: id ? `<@${id}>` : "",
-        embeds: [embed],
+        components: [container],
+        flags: [V2_FLAG],
+        withComponents: true,
+        allowedMentions: { users: id ? [id] : [] },
       });
       console.error(error);
     } catch (e) {
@@ -239,112 +257,135 @@ async function set_anticrash(data) {
 
   process.on("unhandledRejection", (error) => send(error, "error"));
   process.on("uncaughtException", (error) => send(error, "error"));
-  process.on("uncaughtExceptionMonitor", (error) => send(error, "error"));
   process.on("warning", (error) => send(error, "warn"));
 }
 
 async function cmd_log(client, data, commandName, channelId) {
-  const isSlash = !!data.user;
-  const user = isSlash ? data.user : data.author;
+  const isContext = Boolean(data.isContextMenuCommand?.());
+  const isSlash = Boolean(data.user) && !isContext;
+  const user = data.user || data.author;
 
-  const logChannel = client.channels.cache.get(channelId);
-  if (!logChannel) return;
+  let logChannel = client.channels.cache.get(channelId);
+  if (!logChannel && typeof client.channels.fetch === "function") {
+    logChannel = await client.channels.fetch(channelId).catch(() => null);
+  }
+  if (!logChannel || typeof logChannel.send !== "function" || (typeof logChannel.isTextBased === "function" && !logChannel.isTextBased())) {
+    return;
+  }
 
-  let messageLink = "Unknown";
+  let messageLink = null;
   try {
-    if (isSlash) {
-      const reply = await data.fetchReply();
-      if (reply) {
+    if ((isSlash || isContext) && data.guild?.id && data.channel?.id) {
+      const reply = await data.fetchReply().catch(() => null);
+      if (reply?.id) {
         messageLink = `https://discord.com/channels/${data.guild.id}/${data.channel.id}/${reply.id}`;
       }
-    } else {
-      if (data.guild && data.channel) {
-        messageLink = `https://discord.com/channels/${data.guild.id}/${data.channel.id}/${data.id}`;
-      }
+    } else if (!isSlash && !isContext && data.guild?.id && data.channel?.id && data.id) {
+      messageLink = `https://discord.com/channels/${data.guild.id}/${data.channel.id}/${data.id}`;
     }
-  } catch (err) {}
+  } catch {}
 
-  const fields = [
-    {
-      name: "📧 Cmd:",
-      value: `- ${commandName}`,
-      inline: true,
-    },
-    {
-      name: "👤 User:",
-      value: `- ${user?.tag ?? "Unknown user"} \n- (\`${user?.id ?? "Unknown ID"}\`)`,
-      inline: true,
-    },
-    { name: "\u200B", value: "\u200B", inline: true },
+  const title = isContext
+    ? "📕 Context Menu Command"
+    : isSlash
+      ? "📘 Slash Command Log"
+      : "📗 Prefix Command Log";
+  const accentColor = isContext ? 0x8b5cf6 : isSlash ? 0x3b82f6 : 0x22c55e;
+  const prefixLabel = isSlash ? `/${commandName}` : commandName;
+
+  const headerLines = [
+    `### ${title}`,
+    `> 📧 **Command:** \`${prefixLabel}\``,
+    `> 👤 **User:** ${user ? `${user} (\`${user.username}\`)` : "Unknown"}`,
+    ...(data.guild
+      ? [
+          `> 🏠 **Server:** \`${data.guild.name}\` (\`${data.guild.id}\`)`,
+          `> 💬 **Channel:** ${data.channel || `<#${data.channel?.id}>`}`,
+        ]
+      : [`> 👀 **Context:** Direct Message (DM)`]),
   ];
 
-  if (data.guild && data.channel) {
-    fields.push(
-      {
-        name: "🏠 Server:",
-        value: `- ${data.guild.name} \n- (\`${data.guild.id}\`)`,
-        inline: true,
-      },
-      {
-        name: "💬 Channel:",
-        value: `- ${data.channel.name} \n- (\`${data.channel.id}\`)`,
-        inline: true,
-      },
-      { name: "\u200B", value: "\u200B", inline: true },
-      {
-        name: "🔗 Message:",
-        value:
-          messageLink !== "Unknown" ? `- [Link](${messageLink})` : "Not found",
-        inline: true,
-      },
+  const container = new ContainerBuilder().setAccentColor(accentColor);
+  const avatarUrl =
+    user?.displayAvatarURL?.({ size: 256 }) ||
+    client.user?.displayAvatarURL?.({ size: 256 }) ||
+    null;
+
+  if (avatarUrl && /^https?:\/\//i.test(avatarUrl)) {
+    container.addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(headerLines.join("\n")))
+        .setThumbnailAccessory(new ThumbnailBuilder().setURL(avatarUrl)),
     );
   } else {
-    fields.push({
-      name: "👀 DM Message:",
-      value: `${user?.tag ?? "Unknown user"}`,
-      inline: true,
-    });
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(headerLines.join("\n")));
   }
 
-  if (!isSlash && data.content) {
+  if (!isSlash && !isContext && data.content) {
     const safeContent =
-      data.content.length > 980
-        ? data.content.slice(0, 980) + "..."
-        : data.content;
-    fields.push({
-      name: "📝 Content:",
-      value: `- ${safeContent}`,
-    });
+      data.content.length > 980 ? `${data.content.slice(0, 980)}...` : data.content;
+    container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(1));
+    container.addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(`> 📝 **Content:**\n${safeContent}`),
+    );
   }
 
-  fields.push({
-    name: "⏳ Date:",
-    value: `<t:${Math.floor(Date.now() / 1000)}:F>`,
-  });
+  if (messageLink) {
+    container.addActionRowComponents(
+      new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setLabel("Jump to Message")
+          .setEmoji("🔗")
+          .setStyle(ButtonStyle.Link)
+          .setURL(messageLink),
+      ),
+    );
+  }
 
-  const embed = new EmbedBuilder()
-    .setTitle(isSlash ? "📘 Slash Command Log" : "📗 Prefix Command Log")
-    .setColor(isSlash ? "Blue" : "Green")
-    .addFields(...fields)
-    .setThumbnail(client.user.displayAvatarURL({ dynamic: true }))
-    .setAuthor({
-      name: `${user?.tag ?? "Unknown user"} || ${user?.username ?? "Unknown"}`,
-      iconURL: user?.displayAvatarURL({ dynamic: true }),
-    })
-    .setFooter({
-      text: "Command Logger",
-      iconURL: client.user.displayAvatarURL(),
-    })
-    .setTimestamp();
+  container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(1));
+  container.addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(
+      `-# User ID: ${user?.id ?? "Unknown"} • <t:${Math.floor(Date.now() / 1000)}:R>`,
+    ),
+  );
 
   try {
-    await logChannel.send({ embeds: [embed] });
+    await logChannel.send({
+      components: [container],
+      flags: [V2_FLAG],
+      allowedMentions: { parse: [] },
+    });
   } catch (error) {
-    console.error("Error sending log embed:", error);
+    console.error("[djs-builder/cmd_log] Error:", error.message || error);
   }
 }
 
 //////////////////////////////////* Check update 🔼
+
+const NPM_EMOJI = "<:npm:1107014411375353968>";
+const GITHUB_EMOJI = "<:GitHub:1583460648036077749>";
+const DISCORD_EMOJI = "<:Discord:906936109114753024>";
+
+function parseReleaseNoteSections(note) {
+  if (!note || typeof note !== "string") {
+    return { features: "", links: [] };
+  }
+  const features = [];
+  const links = [];
+  for (const rawLine of note.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (/Learn more on \[NPM\]|DISCORD SERVER\s*:|GITHUB REPO\s*:/i.test(line)) {
+      links.push(rawLine);
+    } else {
+      features.push(rawLine);
+    }
+  }
+  return {
+    features: features.join("\n").trim().slice(0, 1400),
+    links,
+  };
+}
 
 async function update(client, id, webhookURL) {
   try {
@@ -373,19 +414,119 @@ async function update(client, id, webhookURL) {
       );
 
       if (webhookURL) {
-        const crash = new WebhookClient({ url: webhookURL });
+        const wh = new WebhookClient({ url: webhookURL });
 
-        const embed = new EmbedBuilder()
-          .setTitle("🎉 New version available")
-          .setDescription(
-            `${note}\n\n**Your version:** ${version} ⏰\n**New version:** ${new_version} 🚀\n- Try running \`npm i djs-builder@latest\` to update. ❤`,
-          )
-          .setColor("Yellow")
-          .setTimestamp();
+        const buildUpdateContainer = (useCustomBtnEmojis = true) => {
+          const container = new ContainerBuilder().setAccentColor(0x5865f2);
 
-        await crash
-          .send({ content: id ? `<@${id}>` : "", embeds: [embed] })
-          .catch(() => {});
+          const headerContent = [
+            `## 🚀 New Release — \`djs-builder v${new_version}\``,
+            `> 📣 ${id ? `<@${id}> ` : ""}A new package update is available on NPM!`,
+            `- **Your version:** \`v${version}\`  ➔  **New version:** \`v${new_version}\` ✨`,
+          ].join("\n");
+
+          const botAvatar = client?.user?.displayAvatarURL?.({ size: 256, extension: "png" }) || null;
+          if (botAvatar && /^https?:\/\//i.test(botAvatar)) {
+            container.addSectionComponents(
+              new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(headerContent))
+                .setThumbnailAccessory(new ThumbnailBuilder().setURL(botAvatar)),
+            );
+          } else {
+            container.addTextDisplayComponents(new TextDisplayBuilder().setContent(headerContent));
+          }
+
+          const { features, links } = parseReleaseNoteSections(note);
+          if (features) {
+            container.addSeparatorComponents(
+              new SeparatorBuilder().setDivider(true).setSpacing(1),
+            );
+            container.addTextDisplayComponents(
+              new TextDisplayBuilder().setContent(`> 📋 **What's New :**\n${features}`),
+            );
+          }
+
+          // Dedicated separated Links section preserving original emojis + GitHub emoji
+          const linkLines = [
+            ...(links.length > 0
+              ? links
+              : [
+                  `- ${NPM_EMOJI} Learn more on [NPM](https://www.npmjs.com/package/djs-builder)`,
+                  `- ${DISCORD_EMOJI} DISCORD SERVER : [LINK](https://discord.gg/myRzt9XCh2)`,
+                ]),
+            ...(!links.some((l) => /github\.com/i.test(l))
+              ? [`- ${GITHUB_EMOJI} GITHUB REPO : [LINK](https://github.com/abdullah-2005-3/djs-builder)`]
+              : []),
+          ];
+
+          container.addSeparatorComponents(
+            new SeparatorBuilder().setDivider(true).setSpacing(1),
+          );
+          container.addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(`> 🔗 **Links :**\n${linkLines.join("\n")}`),
+          );
+
+          container.addSeparatorComponents(
+            new SeparatorBuilder().setDivider(true).setSpacing(1),
+          );
+          container.addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(
+              `> ⚡ **Quick Update :**\n\`\`\`bash\nnpm i djs-builder@latest\n\`\`\``,
+            ),
+          );
+
+          container.addActionRowComponents(
+            new ActionRowBuilder().addComponents(
+              new ButtonBuilder()
+                .setLabel("NPM")
+                .setEmoji(useCustomBtnEmojis ? NPM_EMOJI : "📦")
+                .setStyle(ButtonStyle.Link)
+                .setURL("https://www.npmjs.com/package/djs-builder"),
+              new ButtonBuilder()
+                .setLabel("GitHub")
+                .setEmoji(useCustomBtnEmojis ? GITHUB_EMOJI : "🐙")
+                .setStyle(ButtonStyle.Link)
+                .setURL("https://github.com/abdullah-2005-3/djs-builder"),
+              new ButtonBuilder()
+                .setLabel("Discord")
+                .setEmoji(useCustomBtnEmojis ? DISCORD_EMOJI : "💬")
+                .setStyle(ButtonStyle.Link)
+                .setURL("https://discord.gg/myRzt9XCh2"),
+            ),
+          );
+
+          container.addSeparatorComponents(
+            new SeparatorBuilder().setDivider(true).setSpacing(1),
+          );
+          container.addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(
+              `-# djs-builder Update Notifier • <t:${Math.floor(Date.now() / 1000)}:R>`,
+            ),
+          );
+
+          return container;
+        };
+
+        try {
+          await wh.send({
+            components: [buildUpdateContainer(true)],
+            flags: [V2_FLAG],
+            withComponents: true,
+            allowedMentions: { users: id ? [id] : [] },
+          });
+        } catch (err) {
+          // If webhook lacks access to custom emojis on buttons, retry cleanly with Unicode button emojis
+          await wh
+            .send({
+              components: [buildUpdateContainer(false)],
+              flags: [V2_FLAG],
+              withComponents: true,
+              allowedMentions: { users: id ? [id] : [] },
+            })
+            .catch((e) => {
+              console.error("[djs-builder/update] Webhook error:", e.message || e);
+            });
+        }
       }
     } else if (note && note !== localNote) {
       console.log(chalk.cyan("📝 New note available without version change:"));

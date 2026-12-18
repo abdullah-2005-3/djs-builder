@@ -80,14 +80,27 @@ export interface LogGuildConfig {
   guildId: string;
   channelId?: string;
   channels?: Record<string, string>;
-  colors?: Record<string, string>;
+  colors?: Record<string, string | number>;
   disable?: string[];
+  ignoreBots?: boolean;
+  ignoreChannels?: string[];
+  ignoreRoles?: string[];
+  trackInvites?: boolean;
+  archiveImages?: boolean;
+  maxImageMemoryMB?: number;
 }
 
 export type LogOptions =
   | LogGuildConfig[]
-  | { database: true }
-  | { Data: LogGuildConfig[] };
+  | { database: true; ignoreBots?: boolean; trackInvites?: boolean; archiveImages?: boolean; maxImageMemoryMB?: number }
+  | { Data: LogGuildConfig[]; ignoreBots?: boolean; trackInvites?: boolean; archiveImages?: boolean; maxImageMemoryMB?: number };
+
+export interface LogEventTypeMeta {
+  value: string;
+  ar: string;
+  en: string;
+  icon: string;
+}
 
 export function starter(client: Client, options: StarterOptions): Promise<void>;
 export function reload(client: Client, type: 'prefix' | 'slash' | 'events' | 'all'): Promise<void>;
@@ -126,6 +139,7 @@ export function Gdata(messageId: string): Promise<any>;
 
 export function log(client: Client, options: LogOptions): Promise<void>;
 export const Log: any;
+export const LOG_EVENT_TYPES: LogEventTypeMeta[];
 export function getLogConfigData(client?: Client): { databaseEnabled: boolean; configs: LogGuildConfig[]; clearCache?: (guildId?: string) => void };
 
 export const Blacklist: any;
@@ -135,7 +149,7 @@ export function addToBlacklist(guildId: string | null, type: 'user' | 'role' | '
 export function removeFromBlacklist(guildId: string | null, type: 'user' | 'role' | 'channel', id: string): Promise<boolean>;
 export function getBlacklist(guildId: string | null, type?: 'user' | 'role' | 'channel'): Promise<any[]>;
 
-export function Wait(options: { context: any; userId?: string | null; type?: 'message' | 'interaction' | 'both'; time?: number; message_Wait?: any }): Promise<any>;
+export function Wait(options: { context: any; userId?: string | null; type?: 'message' | 'interaction' | 'both'; time?: number; message_Wait?: any; modalId?: string | null }): Promise<any>;
 export function CreateBar(progress: number, max: number, options?: { length?: number; fill?: string; empty?: string; showPercent?: boolean; left?: string; right?: string; partialChar?: string }): string;
 export function CreateRow(components: any[], rowOnly?: boolean): any[];
 export function GetUser(message: Message): Promise<{ user: GuildMember; args: string[] } | null>;
